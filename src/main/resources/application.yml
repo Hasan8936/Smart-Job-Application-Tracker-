@@ -151,6 +151,7 @@ app:
       initial-delay-ms: ${JOB_DISCOVERY_QUEUE_INITIAL_DELAY_MS:5000}
       max-attempts: ${JOB_DISCOVERY_QUEUE_MAX_ATTEMPTS:3}
       retry-base-ms: ${JOB_DISCOVERY_QUEUE_RETRY_BASE_MS:5000}
+      stale-after-ms: ${JOB_DISCOVERY_QUEUE_STALE_AFTER_MS:300000}
   job-providers:
     min-interval-ms: ${JOB_PROVIDER_MIN_INTERVAL_MS:500}
     max-retries: ${JOB_PROVIDER_MAX_RETRIES:3}
@@ -170,6 +171,7 @@ app:
       service-url: ${JOBSPY_SERVICE_URL:https://smart-job-application-tracker-1-k9jt.onrender.com}
       site-names: ${JOBSPY_SITE_NAMES:linkedin,indeed}
       results-wanted: ${JOBSPY_RESULTS_WANTED:20}
+      max-searches: ${JOBSPY_MAX_SEARCHES:2}
       hours-old: ${JOBSPY_HOURS_OLD:168}
       country: ${JOBSPY_COUNTRY:India}
       default-location: ${JOBSPY_DEFAULT_LOCATION:India}

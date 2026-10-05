@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.Map;
 
 @Service
@@ -18,14 +19,17 @@ public class SyncRunner {
     private final JobDiscoveryQueueService queue;
     private final SyncProgressStore progressStore;
     private final boolean workerEnabled;
+    private final Duration staleAfter;
 
     public SyncRunner(JobSyncService syncService, JobDiscoveryQueueService queue,
                       SyncProgressStore progressStore,
-                      @Value("${app.job-discovery.queue.worker-enabled:true}") boolean workerEnabled) {
+                      @Value("${app.job-discovery.queue.worker-enabled:true}") boolean workerEnabled,
+                      @Value("${app.job-discovery.queue.stale-after-ms:300000}") long staleAfterMs) {
         this.syncService = syncService;
         this.queue = queue;
         this.progressStore = progressStore;
         this.workerEnabled = workerEnabled;
+        this.staleAfter = Duration.ofMillis(Math.max(60_000L, staleAfterMs));
     }
 
     /** Enqueues and returns immediately; the queue row is durable across restarts. */
@@ -38,6 +42,8 @@ public class SyncRunner {
             initialDelayString = "${app.job-discovery.queue.initial-delay-ms:5000}")
     public void drainQueue() {
         if (!workerEnabled) return;
+        int recovered = queue.requeueStale(staleAfter);
+        if (recovered > 0) log.warn("Requeued {} stale discovery task(s)", recovered);
         JobDiscoveryTask task = queue.claimNext().orElse(null);
         if (task == null) return;
         try {

@@ -15,8 +15,6 @@ import java.util.*;
 @Component
 public class JobSpyProvider implements JobProvider {
     private static final Logger log = LoggerFactory.getLogger(JobSpyProvider.class);
-    static final int MAX_SEARCHES = 3;
-
     private final JobProviderConfig.JobSpySettings config;
     private final ProviderHttpClient http;
     private final ObjectMapper mapper;
@@ -46,11 +44,12 @@ public class JobSpyProvider implements JobProvider {
         try {
             String location = (query.locations() == null || query.locations().isEmpty() || query.locations().get(0).isBlank())
                     ? (config.getDefaultLocation() == null ? "" : config.getDefaultLocation()) : query.locations().get(0);
-            // Typed keywords are one search. Otherwise each role is its own search (run in parallel by the service):
+            // Typed keywords are one search. Otherwise each role is its own bounded search:
             // gluing twelve roles into one query string returned few, poorly matched results.
             List<String> searches = (query.keywords() != null && !query.keywords().isBlank())
                     ? List.of(query.keywords().trim())
-                    : query.roles().stream().filter(r -> r != null && !r.isBlank()).map(String::trim).distinct().limit(MAX_SEARCHES).toList();
+                    : query.roles().stream().filter(r -> r != null && !r.isBlank()).map(String::trim).distinct()
+                    .limit(Math.max(1, Math.min(config.getMaxSearches(), 3))).toList();
             String keywords = searches.isEmpty() ? "" : searches.get(0);
 
             ObjectNode body = mapper.createObjectNode();
@@ -63,6 +62,7 @@ public class JobSpyProvider implements JobProvider {
             body.put("linkedin_fetch_description", config.isLinkedinFetchDescription());
             if (config.getCountry() != null && !config.getCountry().isBlank()) body.put("country_indeed", config.getCountry());
 
+            long started = System.nanoTime();
             JsonNode root = http.post(config.getServiceUrl() + "/search", body);
 
             List<ProviderJob> jobs = new ArrayList<>();
@@ -90,7 +90,8 @@ public class JobSpyProvider implements JobProvider {
                     period(text(j, "salaryPeriod"))
                 ));
             }
-            log.info("JobSpy returned {} jobs for {} search(es)", jobs.size(), searches.size());
+            log.info("JobSpy returned {} jobs for {} search(es) in {} ms", jobs.size(), searches.size(),
+                    (System.nanoTime() - started) / 1_000_000L);
             return new JobBatch(jobs, null);
         } catch (Exception e) {
             log.error("JobSpy search failed: {}", e.getMessage(), e);

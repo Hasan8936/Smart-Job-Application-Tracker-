@@ -65,6 +65,8 @@ Optional (only if you change defaults):
 | `JOBSPY_SERVICE_URL` | *(service URL)* | The JobSpy Render service base URL, without `/search` |
 | `JOBSPY_LINKEDIN_FETCH_DESCRIPTION` | `false` | Keep disabled on free instances; it adds one request per LinkedIn result |
 | `JOBSPY_RESULTS_WANTED` | `20` | Keep at `30` or below to bound response memory |
+| `JOBSPY_MAX_SEARCHES` | `2` | Maximum role searches per discovery request; raise only when latency is acceptable |
+| `JOB_DISCOVERY_QUEUE_STALE_AFTER_MS` | `300000` | Requeue a worker task after five minutes without completion |
 
 Your database vars (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`) should already be set. For Supabase, `SPRING_DATASOURCE_URL` must use the **transaction pooler** hostname and port `6543`, not the direct/session-mode port `5432`. Keep the existing Supabase pooler hostname, changing only the port if necessary. Also set `DB_MAX_POOL_SIZE=1` and `DB_MIN_IDLE=0` on the Render service so overlapping deploys cannot exhaust the pooler session limit.
 

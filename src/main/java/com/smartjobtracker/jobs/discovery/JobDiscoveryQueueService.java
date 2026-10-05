@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -62,6 +63,20 @@ public class JobDiscoveryQueueService {
         task.setAttempts(task.getAttempts() + 1);
         task.setErrorMessage(null);
         return Optional.of(tasks.save(task));
+    }
+
+    @Transactional
+    public int requeueStale(Duration staleAfter) {
+        OffsetDateTime cutoff = OffsetDateTime.now().minus(staleAfter);
+        List<JobDiscoveryTask> stale = tasks.findByStatusAndStartedAtBefore("RUNNING", cutoff);
+        for (JobDiscoveryTask task : stale) {
+            task.setStatus("QUEUED");
+            task.setAvailableAt(OffsetDateTime.now());
+            task.setStartedAt(null);
+            task.setErrorMessage("Worker lease expired; task requeued");
+            tasks.save(task);
+        }
+        return stale.size();
     }
 
     public JobQuery query(JobDiscoveryTask task) {

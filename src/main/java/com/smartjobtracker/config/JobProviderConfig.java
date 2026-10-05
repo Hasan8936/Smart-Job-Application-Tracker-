@@ -47,6 +47,7 @@ public class JobProviderConfig {
         private String serviceUrl;
         private List<String> siteNames = List.of("linkedin", "indeed");
         private int resultsWanted = 20;
+        private int maxSearches = 2;
         private int hoursOld = 168;
         private boolean linkedinFetchDescription;
         /** Country for Indeed/Glassdoor (JobSpy country_indeed), e.g. India, USA. */
@@ -62,6 +63,8 @@ public class JobProviderConfig {
         public void setSiteNames(List<String> value) { siteNames = value; }
         public int getResultsWanted() { return resultsWanted; }
         public void setResultsWanted(int value) { resultsWanted = value; }
+        public int getMaxSearches() { return maxSearches; }
+        public void setMaxSearches(int value) { maxSearches = value; }
         public int getHoursOld() { return hoursOld; }
         public void setHoursOld(int value) { hoursOld = value; }
         public boolean isLinkedinFetchDescription() { return linkedinFetchDescription; }
