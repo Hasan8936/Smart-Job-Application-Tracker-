@@ -1,4 +1,4 @@
-name: Keep Render services awake
+name: Keep Render backend awake
 
 on:
   schedule:
@@ -14,7 +14,6 @@ jobs:
           curl -sf https://smart-job-application-tracker-k46t.onrender.com/api/health \
             --max-time 30 --retry 2 || echo "Backend ping failed (may be cold-starting)"
 
-      - name: Ping JobSpy Python service
-        run: |
-          curl -sf https://smart-job-application-tracker-1-k9jt.onrender.com/health \
-            --max-time 30 --retry 2 || echo "JobSpy ping failed (may be cold-starting)"
+      # JobSpy is intentionally NOT pinged: keeping two free Render services
+      # awake 24/7 (~1,488 h) exceeds the 750 instance-hours/month free quota.
+      # JobSpy cold-starts in ~25s on demand during job discovery.
