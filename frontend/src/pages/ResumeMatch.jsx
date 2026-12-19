@@ -119,7 +119,7 @@ export default function ResumeMatch() {
               </label>
               <button
                 disabled={!file || uploading}
-                className="px-3.5 py-2.5 rounded-full btn-gradient text-sm font-medium disabled:opacity-40 shrink-0"
+                className="px-3.5 py-2.5 rounded-lg btn-gradient text-sm font-medium disabled:opacity-40 shrink-0"
               >
                 {uploading ? 'Uploading…' : 'Upload'}
               </button>
@@ -177,14 +177,14 @@ export default function ResumeMatch() {
             <button
               onClick={doMatch}
               disabled={matching}
-              className="w-full px-4 py-2.5 rounded-full btn-gradient text-sm font-semibold disabled:opacity-50"
+              className="w-full px-4 py-2.5 rounded-lg btn-gradient text-sm font-semibold disabled:opacity-50"
             >
               {matching ? 'Scoring…' : 'Compute match score'}
             </button>
             <button
               onClick={doDeepMatch}
               disabled={deepMatching}
-              className="mt-2 w-full rounded-full border border-line px-4 py-2.5 text-sm font-semibold text-ink-soft hover:bg-paper disabled:opacity-50"
+              className="mt-2 w-full rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-ink-soft hover:bg-paper disabled:opacity-50"
             >
               {deepMatching ? 'Analyzing…' : 'Run deep Claude analysis'}
             </button>

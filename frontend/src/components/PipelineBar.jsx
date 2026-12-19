@@ -1,53 +1,25 @@
 import React from 'react'
-import { PIPELINE_STAGES, STATUS_META } from '../lib/status'
-import TiltCard from './TiltCard'
+import { Link } from 'react-router-dom'
+import { STATUS_META } from '../lib/status'
+import StageTrack, { TRACK } from './StageTrack'
 
-// The pipeline is the one piece of visual identity repeated across the app:
-// a proportional, ordered read of where every application currently sits.
-// Order carries real information here (a real funnel), so a staged bar earns its keep.
-export default function PipelineBar({ applications }) {
-  const counts = PIPELINE_STAGES.map((s) => applications.filter((a) => a.status === s).length)
-  const total = counts.reduce((a, b) => a + b, 0) || 1
+export default function PipelineBar({ applications, loading }) {
+  const counts = {}
+  applications.forEach((a) => { counts[a.status] = (counts[a.status] || 0) + 1 })
+  const active = TRACK.reduce((sum, stage) => sum + (counts[stage] || 0), 0)
+  const closed = ['REJECTED', 'WITHDRAWN'].filter((status) => counts[status])
 
   return (
-    <TiltCard className="rounded-xl2">
-    <div className="bg-surface border border-line rounded-xl2 shadow-card p-5 h-full">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="font-display text-[15px] text-ink">Pipeline</h2>
-        <span className="text-xs text-muted font-mono">{total} total</span>
+    <section aria-labelledby="pipeline-heading" className="mb-10">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3">
+        <h2 id="pipeline-heading" className="font-display text-xl text-ink">
+          {loading ? 'Your applications' : active === 0 ? 'No active applications yet' : `${active} active application${active === 1 ? '' : 's'}`}
+        </h2>
+        <Link to="/applications" className="text-sm font-medium text-ink-soft hover:text-accent">
+          {closed.length ? `${closed.map((status) => `${counts[status]} ${STATUS_META[status].label.toLowerCase()}`).join(', ')}` : 'View all'}
+        </Link>
       </div>
-
-      <div className="flex h-2.5 w-full rounded-full overflow-hidden bg-line">
-        {PIPELINE_STAGES.map((stage, i) => {
-          const count = counts[i]
-          if (!count) return null
-          const meta = STATUS_META[stage]
-          return (
-            <div
-              key={stage}
-              className={`${meta.dot} h-full first:rounded-l-full last:rounded-r-full`}
-              style={{ width: `${(count / total) * 100}%` }}
-              title={`${meta.label}: ${count}`}
-            />
-          )
-        })}
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-3">
-        {PIPELINE_STAGES.map((stage, i) => {
-          const meta = STATUS_META[stage]
-          return (
-            <div key={stage} className="flex items-center gap-2">
-              <span className={`h-2 w-2 rounded-full ${meta.dot} shrink-0`} />
-              <div className="min-w-0">
-                <div className="text-sm font-mono font-medium text-ink leading-none">{counts[i]}</div>
-                <div className="text-xs text-muted truncate">{meta.label}</div>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-    </TiltCard>
+      <StageTrack counts={counts} loading={loading} linked />
+    </section>
   )
 }

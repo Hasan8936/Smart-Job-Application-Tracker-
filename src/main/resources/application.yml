@@ -15,6 +15,11 @@ server:
     min-response-size: 1024
 
 spring:
+  task:
+    scheduling:
+      pool:
+        # With one thread, a running job sync stopped reminders, notifications and Gmail sync until it finished.
+        size: ${SCHEDULER_THREADS:2}
   servlet:
     multipart:
       # Spring's default is 1MB. Profile photos are capped at 2MB in ProfilePhotoProcessor; resumes may be larger.
@@ -80,6 +85,10 @@ spring:
           auth: ${MAIL_SMTP_AUTH:true}
           starttls:
             enable: ${MAIL_SMTP_STARTTLS:true}
+          # JavaMail waits forever by default; a blocked SMTP port would hang the request or the reminder job.
+          connectiontimeout: ${MAIL_SMTP_TIMEOUT_MS:10000}
+          timeout: ${MAIL_SMTP_TIMEOUT_MS:10000}
+          writetimeout: ${MAIL_SMTP_TIMEOUT_MS:10000}
 
   # NOTE: Flyway/CORS properties must live under `spring:` — a top-level
   # `flyway:` block (as this file used to have) is silently ignored by Spring Boot.
@@ -145,6 +154,8 @@ app:
     # Jobs in this ISO country are listed first in Discover and dashboard recommendations. Blank = no preference.
     preferred-country: ${JOB_PREFERRED_COUNTRY:IN}
     fetch-threads: ${JOB_DISCOVERY_FETCH_THREADS:1}
+    # A source still running after this long is stopped so the sync can finish.
+    provider-timeout-ms: ${JOB_DISCOVERY_PROVIDER_TIMEOUT_MS:180000}
     queue:
       worker-enabled: ${JOB_DISCOVERY_QUEUE_WORKER_ENABLED:true}
       poll-ms: ${JOB_DISCOVERY_QUEUE_POLL_MS:1500}
@@ -184,6 +195,10 @@ app:
       api-key: ${SKYVERN_API_KEY:}
 
 management:
+  health:
+    mail:
+      # An unreachable mail server must not make /actuator/health hang or report the whole API as down.
+      enabled: ${MANAGEMENT_HEALTH_MAIL_ENABLED:false}
   endpoints:
     web:
       exposure:

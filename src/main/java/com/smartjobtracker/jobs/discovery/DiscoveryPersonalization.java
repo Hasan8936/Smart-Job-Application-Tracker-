@@ -77,10 +77,14 @@ public class DiscoveryPersonalization {
     @Transactional(readOnly = true)
     public List<String> roles(Long userId) {
         Set<String> roles = new LinkedHashSet<>();
+        boolean fresher = false;
         if (userId != null) {
-            preferences.findByUserId(userId).filter(p -> JobSearchPreference.SAVED.equals(p.getStatus()))
-                    .map(p -> parse(p.getRoles()))
-                    .ifPresent(list -> list.stream().filter(r -> !r.isBlank()).map(String::trim).forEach(roles::add));
+            JobSearchPreference saved = preferences.findByUserId(userId)
+                    .filter(p -> JobSearchPreference.SAVED.equals(p.getStatus())).orElse(null);
+            if (saved != null) {
+                parse(saved.getRoles()).stream().filter(r -> !r.isBlank()).map(String::trim).forEach(roles::add);
+                fresher = "FRESHER".equals(saved.getExperienceLevel());
+            }
             universalResumes.get(userId)
                     .map(u -> u.resume() == null ? null : u.resume().getTargetRole())
                     .filter(r -> !r.isBlank())
@@ -88,7 +92,10 @@ public class DiscoveryPersonalization {
             profiles.findByUserId(userId).map(CandidateProfile::getPreferredRoles).map(this::parse)
                     .ifPresent(list -> list.stream().filter(r -> r != null && !r.isBlank()).map(String::trim).forEach(roles::add));
         }
-        List<String> chosen = roles.stream().filter(r -> r.length() <= 100).limit(MAX_AUTO_ROLES).toList();
+        // The boards can't filter by experience, but "software engineer fresher" finds far more entry-level jobs.
+        String suffix = fresher ? " fresher" : "";
+        List<String> chosen = roles.stream().map(r -> JobSearch.isEntryLevel(r) ? r : r + suffix)
+                .filter(r -> r.length() <= 100).limit(MAX_AUTO_ROLES).toList();
         return chosen.isEmpty() ? DEFAULT_ROLES : chosen;
     }
 

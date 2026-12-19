@@ -20,7 +20,7 @@ export default function Layout({ title, subtitle, actions, children, className =
   }
 
   return (
-    <div className={`dashboard-shell ${className} min-h-screen bg-paper overflow-x-hidden`}>
+    <div className={`${className} min-h-screen bg-surface overflow-x-hidden`}>
       <Sidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
 
       {/* mobile drawer */}
@@ -41,9 +41,9 @@ export default function Layout({ title, subtitle, actions, children, className =
       )}
 
       <div className={`transition-[padding] duration-200 ${collapsed ? 'md:pl-20' : 'md:pl-60'}`}>
-        <header className="sticky top-0 z-30 bg-paper/90 backdrop-blur border-b border-line">
+        <header className="sticky top-0 z-30 bg-surface/90 backdrop-blur border-b border-line">
           {/* Phones: page actions drop to their own row so they never squeeze out the title or clip off-screen. */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 sm:gap-x-3 px-3 sm:px-4 md:px-8 min-h-16 sm:h-16">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 sm:gap-x-3 px-3 sm:px-4 md:px-8 min-h-16 sm:h-20 max-w-7xl mx-auto">
             <button
               className="md:hidden h-11 w-11 shrink-0 flex items-center justify-center rounded-full border border-line bg-surface"
               onClick={() => setMobileOpen(true)}
@@ -52,7 +52,7 @@ export default function Layout({ title, subtitle, actions, children, className =
               <Menu size={18} />
             </button>
             <div className="min-w-0 flex-1 py-2 sm:py-0">
-              <h1 className="font-display text-lg sm:text-xl leading-tight text-ink truncate">{title}</h1>
+              <h1 className="font-display text-xl sm:text-2xl leading-tight text-ink truncate">{title}</h1>
               {subtitle && <p className="text-xs sm:text-sm text-muted truncate">{subtitle}</p>}
             </div>
             <ThemeToggle className="shrink-0" />
@@ -64,7 +64,7 @@ export default function Layout({ title, subtitle, actions, children, className =
           </div>
         </header>
 
-        <main className="px-3 sm:px-4 md:px-8 py-5 md:py-8 max-w-6xl">{children}</main>
+        <main className="px-3 sm:px-4 md:px-8 py-5 md:py-8 max-w-7xl mx-auto">{children}</main>
       </div>
     </div>
   )

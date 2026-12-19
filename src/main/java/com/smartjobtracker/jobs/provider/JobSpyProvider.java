@@ -11,10 +11,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Component
 public class JobSpyProvider implements JobProvider {
     private static final Logger log = LoggerFactory.getLogger(JobSpyProvider.class);
+    public static final String COMPANY_NOT_DISCLOSED = "Company not disclosed";
+    private static final Pattern NUMBER = Pattern.compile("\\d[\\d,]*");
     private final JobProviderConfig.JobSpySettings config;
     private final ProviderHttpClient http;
     private final ObjectMapper mapper;
@@ -27,6 +31,10 @@ public class JobSpyProvider implements JobProvider {
 
     @Override
     public String id() { return "jobspy"; }
+
+    /** LinkedIn and Indeed answer in seconds and search the user's own roles, so they run before the company boards. */
+    @Override
+    public int priority() { return 10; }
 
     @Override
     public boolean isEnabled() {
@@ -71,7 +79,9 @@ public class JobSpyProvider implements JobProvider {
                 String applyUrl   = text(j, "applyUrl");
                 String company    = text(j, "company");
                 String title      = text(j, "title");
-                if ((externalId.isBlank() && applyUrl.isBlank()) || company.isBlank() || title.isBlank()) continue;
+                if ((externalId.isBlank() && applyUrl.isBlank()) || title.isBlank()) continue;
+                // Some employers (often small ones) hide their name on Indeed; keep the job and say so.
+                if (company.isBlank()) company = COMPANY_NOT_DISCLOSED;
                 jobs.add(new ProviderJob(
                     externalId.isBlank() ? applyUrl : externalId,
                     company,
@@ -87,7 +97,8 @@ public class JobSpyProvider implements JobProvider {
                     num(j, "salaryMax"),
                     text(j, "salaryCurrency"),
                     j.toString(),
-                    period(text(j, "salaryPeriod"))
+                    period(text(j, "salaryPeriod")),
+                    employees(text(j, "companySize"))
                 ));
             }
             log.info("JobSpy returned {} jobs for {} search(es) in {} ms", jobs.size(), searches.size(),
@@ -112,6 +123,19 @@ public class JobSpyProvider implements JobProvider {
             case "hourly" -> "HOUR";
             default -> null;
         };
+    }
+
+    /** Largest head count in the board's size label ("51 to 200" → 200, "10,000+" → 10000); null when not stated. */
+    static Integer employees(String label) {
+        Integer largest = null;
+        Matcher m = NUMBER.matcher(label == null ? "" : label);
+        while (m.find()) {
+            String digits = m.group().replace(",", "");
+            if (digits.length() > 8) continue;
+            int value = Integer.parseInt(digits);
+            if (largest == null || value > largest) largest = value;
+        }
+        return largest;
     }
 
     private String text(JsonNode node, String key) {

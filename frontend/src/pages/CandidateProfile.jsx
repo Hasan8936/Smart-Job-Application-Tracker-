@@ -113,14 +113,14 @@ export default function CandidateProfile() {
       <button
         onClick={doExtract}
         disabled={extracting || saving}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-line bg-surface text-sm font-medium text-ink-soft hover:border-ink/30 disabled:opacity-50"
+        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-line bg-surface text-sm font-medium text-ink-soft hover:border-ink/30 disabled:opacity-50"
       >
         <Sparkles size={15} /> {extracting ? 'Extracting…' : 'Extract from resume'}
       </button>
       <button
         onClick={doSave}
         disabled={saving || extracting || loading}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full btn-gradient text-sm font-semibold disabled:opacity-50"
+        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg btn-gradient text-sm font-semibold disabled:opacity-50"
       >
         <Save size={15} /> {saving ? 'Saving…' : 'Save changes'}
       </button>
@@ -132,13 +132,13 @@ export default function CandidateProfile() {
       <div className="max-w-4xl space-y-5">
 
         {/* ── Auto Apply callout ── */}
-        <div className={`flex items-start gap-3 rounded-xl2 p-4 border ${hasAutoApplyInfo ? 'bg-violet-50 dark:bg-violet-900/15 border-violet-200 dark:border-violet-700' : 'bg-amber-50 dark:bg-amber-900/15 border-amber-200 dark:border-amber-700'}`}>
-          <Bot size={18} className={`shrink-0 mt-0.5 ${hasAutoApplyInfo ? 'text-violet-500' : 'text-amber-500'}`} />
+        <div className={`flex items-start gap-3 rounded-xl2 p-4 border ${hasAutoApplyInfo ? 'bg-accent-soft border-accent/40' : 'bg-amber-50 dark:bg-amber-900/15 border-amber-200 dark:border-amber-700'}`}>
+          <Bot size={18} className={`shrink-0 mt-0.5 ${hasAutoApplyInfo ? 'text-accent' : 'text-amber-500'}`} />
           <div>
-            <p className={`text-sm font-medium ${hasAutoApplyInfo ? 'text-violet-700 dark:text-violet-300' : 'text-amber-700 dark:text-amber-300'}`}>
+            <p className={`text-sm font-medium ${hasAutoApplyInfo ? 'text-accent' : 'text-amber-700 dark:text-amber-300'}`}>
               {hasAutoApplyInfo ? 'Auto Apply profile ready' : 'Complete your profile for Auto Apply'}
             </p>
-            <p className={`text-xs mt-0.5 ${hasAutoApplyInfo ? 'text-violet-600/80 dark:text-violet-400' : 'text-amber-600/80 dark:text-amber-400'}`}>
+            <p className={`text-xs mt-0.5 ${hasAutoApplyInfo ? 'text-ink-soft' : 'text-amber-700 dark:text-amber-400'}`}>
               {hasAutoApplyInfo
                 ? 'Your phone number and LinkedIn URL are set. Skyvern will use these when applying to jobs on your behalf.'
                 : 'Add your phone number and LinkedIn URL below so Skyvern can fill job application forms automatically.'}

@@ -32,6 +32,10 @@ public class JobPosting {
     public boolean isScriptBlocked() { return scriptBlocked; }
     /** ISO country from the location (CountryDetector); null when unknown. */
     @Column(name = "country_code", length = 2) private String countryCode;
+    /** Upper end of the head count the job board states for the company; null when not stated (never guessed). */
+    @Column(name = "company_employees") private Integer companyEmployees;
+    public Integer getCompanyEmployees() { return companyEmployees; }
+    public void setCompanyEmployees(Integer v) { companyEmployees = v; }
     public String getCountryCode() { return countryCode; }
     public void setCountryCode(String v) { countryCode = v; }
     public void setScriptBlocked(boolean v) { scriptBlocked = v; }

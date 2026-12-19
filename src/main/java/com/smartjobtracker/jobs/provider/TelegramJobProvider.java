@@ -42,6 +42,9 @@ public class TelegramJobProvider implements JobProvider {
 
     @Override public String id() { return "telegram"; }
 
+    /** Last: each new post waits for a rate-limited AI call, which can take minutes. */
+    @Override public int priority() { return 90; }
+
     @Override public boolean isEnabled() { return config.isEnabled() && !config.getChannels().isEmpty(); }
 
     @Override public Set<Capability> capabilities() { return EnumSet.noneOf(Capability.class); }

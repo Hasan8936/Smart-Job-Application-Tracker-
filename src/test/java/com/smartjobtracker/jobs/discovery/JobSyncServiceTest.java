@@ -86,4 +86,34 @@ class JobSyncServiceTest {
         assertTrue(sync.sync(new JobQuery("java", List.of(), List.of())).upToDate().isEmpty());
         assertEquals(0, started.getCount());
     }
+
+    @Test
+    void slowSourceIsStoppedAndFasterPrioritySourceRunsFirst() {
+        List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+        class Source implements JobProvider {
+            private final String id; private final int priority; private final long sleepMs;
+            Source(String id, int priority, long sleepMs) { this.id = id; this.priority = priority; this.sleepMs = sleepMs; }
+            public String id() { return id; }
+            public int priority() { return priority; }
+            public boolean isEnabled() { return true; }
+            public Set<Capability> capabilities() { return Set.of(); }
+            public ProviderJob fetchJobDetails(String externalId) { return null; }
+            public JobBatch search(JobQuery query, String cursor) {
+                order.add(id);
+                try { Thread.sleep(sleepMs); } catch (InterruptedException e) { throw new IllegalStateException("interrupted", e); }
+                return new JobBatch(List.of(), null);
+            }
+        }
+        when(syncs.findByProviderAndQueryKey(anyString(), anyString())).thenReturn(Optional.empty());
+        JobSyncService sync = new JobSyncService(List.of(new Source("last", 90, 0), new Source("slow", 50, 60_000), new Source("jobspy", 10, 0)),
+                mock(JobNormalizer.class), new JobDeduplicator(), mock(JobPostingRepository.class), syncs, mock(JobSkillRepository.class),
+                new JobSkillExtractor(), new SyncProgressStore(), mock(SalaryEstimator.class), new ScriptFilter(List.of("ARABIC")),
+                mock(PlatformTransactionManager.class), 0, 1, 2000L);
+
+        JobSyncService.SyncResult result = assertTimeoutPreemptively(java.time.Duration.ofSeconds(30),
+                () -> sync.sync(new JobQuery(null, List.of("java"), List.of())));
+        assertEquals(List.of("jobspy", "slow", "last"), order);
+        assertEquals(Set.of("slow"), result.providerErrors().keySet());
+        assertTrue(result.providerErrors().get("slow").contains("was stopped"));
+    }
 }

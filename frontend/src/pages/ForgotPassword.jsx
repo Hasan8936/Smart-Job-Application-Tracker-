@@ -38,7 +38,7 @@ export default function ForgotPassword() {
             </div>
           </div>
           {error && <p className="text-sm text-status-rejected">{error}</p>}
-          <button disabled={loading} className="btn-gradient w-full text-sm font-medium py-2.5 rounded-full shadow-glow disabled:opacity-50">
+          <button disabled={loading} className="btn-gradient w-full text-sm font-medium py-2.5 rounded-lg disabled:opacity-50">
             {loading ? 'Sending...' : 'Send reset link'}
           </button>
           <p className="text-center text-sm"><Link to="/login" className="text-accent hover:text-accent-dark font-medium">Back to sign in</Link></p>

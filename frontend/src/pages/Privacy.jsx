@@ -180,6 +180,7 @@ export default function Privacy() {
                   ['smart-job-tracker-jobs-last-visit', 'localStorage', 'Tracks when you last visited the Discovery page so we can highlight new jobs.'],
                   ['smart-job-tracker-job-actions',     'localStorage', 'Saves your local saved/bookmarked job states across sessions.'],
                   ['sidebar_collapsed',    'localStorage', 'Remembers whether you prefer the sidebar collapsed.'],
+                  ['smart-job-tracker-theme-v2', 'localStorage', 'Remembers whether you chose the light or dark look.'],
                 ].map(([name, type, purpose]) => (
                   <tr key={name}>
                     <td className="py-2 pr-4 font-mono text-xs text-accent">{name}</td>

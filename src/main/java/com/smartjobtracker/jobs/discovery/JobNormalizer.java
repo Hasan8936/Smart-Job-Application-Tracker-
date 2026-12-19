@@ -2,6 +2,7 @@ package com.smartjobtracker.jobs.discovery;
 
 import com.smartjobtracker.jobs.provider.JobProvider.JobPostingCandidate;
 import com.smartjobtracker.jobs.provider.SalaryInfo;
+import com.smartjobtracker.jobs.provider.JobSpyProvider;
 import com.smartjobtracker.model.JobPosting;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
@@ -30,8 +31,11 @@ public class JobNormalizer {
         target.setCountryCode(CountryDetector.country(target.getLocation()));
         target.setPostedAt(parseDate(source.postedAt())); target.setDescription(toPlainText(source.description()));
         target.setLogoUrl(httpUrl(source.logoUrl())); target.setRawJson(source.rawJson());
+        target.setCompanyEmployees(source.companyEmployees());
         applySalary(target, source);
-        target.setDedupeHash(hash(normalizeKey(source.company()) + "|" + normalizeKey(source.title()) + "|" + normalizeKey(source.location())));
+        // Employers that hide their name aren't the same employer, so those postings are only equal by id.
+        String company = JobSpyProvider.COMPANY_NOT_DISCLOSED.equals(source.company()) ? source.company() + source.externalId() : source.company();
+        target.setDedupeHash(hash(normalizeKey(company) + "|" + normalizeKey(source.title()) + "|" + normalizeKey(source.location())));
         return target;
     }
 

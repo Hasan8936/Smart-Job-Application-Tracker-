@@ -133,7 +133,7 @@ export default function ResumeTailoring() {
               <textarea required rows={12} className="mt-1 w-full px-3 py-2.5 rounded-lg border border-line bg-paper text-sm text-ink resize-none" value={jobDescription} onChange={(e) => setJobDescription(e.target.value)} placeholder="Paste the target job description" />
             </label>
             {error && <p className="text-sm text-status-rejected">{error}</p>}
-            <button disabled={busy} className="w-full inline-flex items-center justify-center gap-1.5 btn-gradient text-sm font-medium px-4 py-2.5 rounded-full disabled:opacity-50">
+            <button disabled={busy} className="w-full inline-flex items-center justify-center gap-1.5 btn-gradient text-sm font-medium px-4 py-2.5 rounded-lg disabled:opacity-50">
               <Sparkles size={15} />{busy ? 'Analyzing...' : 'Generate suggestions'}
             </button>
           </form>
@@ -155,7 +155,7 @@ export default function ResumeTailoring() {
                   <button onClick={() => downloadPdf(activeVersionId)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-line text-xs font-medium text-ink hover:bg-paper transition-colors">
                     <Download size={13} /> Download PDF
                   </button>
-                  <button onClick={() => openInOverleaf(activeVersion.latexContent)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full btn-gradient text-xs font-medium">
+                  <button onClick={() => openInOverleaf(activeVersion.latexContent)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg btn-gradient text-xs font-medium">
                     <ExternalLink size={13} /> Open in Overleaf
                   </button>
                 </div>
@@ -224,10 +224,10 @@ export default function ResumeTailoring() {
                       </div>
                       <p className="mt-3 text-xs text-muted">{item.rationale} Evidence: &ldquo;{item.evidenceText}&rdquo;</p>
                       <div className="mt-3 flex gap-2">
-                        <button onClick={() => decide(item.id, 'ACCEPTED')} disabled={item.decision === 'ACCEPTED'} className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-status-offerSoft text-status-offer text-xs font-medium disabled:opacity-50">
+                        <button onClick={() => decide(item.id, 'ACCEPTED')} disabled={item.decision === 'ACCEPTED'} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-status-offerSoft text-status-offer text-xs font-medium disabled:opacity-50">
                           <Check size={14} />Accept
                         </button>
-                        <button onClick={() => decide(item.id, 'REJECTED')} disabled={item.decision === 'REJECTED'} className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-status-rejectedSoft text-status-rejected text-xs font-medium disabled:opacity-50">
+                        <button onClick={() => decide(item.id, 'REJECTED')} disabled={item.decision === 'REJECTED'} className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-status-rejectedSoft text-status-rejected text-xs font-medium disabled:opacity-50">
                           <X size={14} />Reject
                         </button>
                       </div>
@@ -235,7 +235,7 @@ export default function ResumeTailoring() {
                   ))
                 }
               </div>
-              <button onClick={createVersion} disabled={busy || !analysis.suggestions.some(item => item.decision === 'ACCEPTED')} className="inline-flex items-center gap-1.5 btn-gradient text-sm font-semibold px-4 py-2.5 rounded-full disabled:opacity-50">
+              <button onClick={createVersion} disabled={busy || !analysis.suggestions.some(item => item.decision === 'ACCEPTED')} className="inline-flex items-center gap-1.5 btn-gradient text-sm font-semibold px-4 py-2.5 rounded-lg disabled:opacity-50">
                 <FileText size={15} />Create new resume version
               </button>
             </>

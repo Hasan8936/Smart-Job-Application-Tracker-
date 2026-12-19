@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
 
-const STORAGE_KEY = 'smart-job-tracker-theme'
+// v2: the old key was filled in from the device setting, so it can't tell us anyone chose dark.
+const STORAGE_KEY = 'smart-job-tracker-theme-v2'
 const ThemeContext = createContext(null)
 
 function getInitialTheme() {
@@ -8,7 +9,7 @@ function getInitialTheme() {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved === 'light' || saved === 'dark') return saved
   } catch { /* storage unavailable */ }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  return 'light'
 }
 
 export function ThemeProvider({ children }) {

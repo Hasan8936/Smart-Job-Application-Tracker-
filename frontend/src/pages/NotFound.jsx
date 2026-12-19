@@ -5,9 +5,9 @@ import { Link } from 'react-router-dom'
 export default function NotFound() {
   usePageMeta({ title: 'Page not found – Smart Job Tracker', noindex: true })
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-4 text-center bg-canvas">
-      <p className="text-8xl font-bold text-accent/20 select-none mb-2">404</p>
-      <h1 className="text-2xl font-bold text-ink mb-2">Page not found</h1>
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 text-center bg-surface">
+      <p className="font-display text-8xl text-accent select-none mb-2">404</p>
+      <h1 className="font-display text-2xl text-ink mb-2">Page not found</h1>
       <p className="text-ink-soft mb-8 max-w-sm">
         The page you're looking for doesn't exist or has been moved.
       </p>
