@@ -202,7 +202,7 @@ export default function AccountSettings() {
               <input className={`${input} opacity-70`} value={details.email || ''} disabled readOnly />
             </label>
             <div className="sm:col-span-2 flex items-center gap-3">
-              <button disabled={savingDetails} className="inline-flex items-center gap-1.5 btn-gradient rounded-full px-4 py-2 text-sm font-medium disabled:opacity-50">
+              <button disabled={savingDetails} className="inline-flex items-center gap-1.5 btn-gradient rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50">
                 {savingDetails ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save details
               </button>
               <Status message={detailsMsg} />
@@ -213,24 +213,24 @@ export default function AccountSettings() {
 
       <Section title="Photo" icon={Camera}>
         <div className="flex items-center gap-4">
-          {preview ? <img src={preview} alt="New profile photo preview" className="h-16 w-16 rounded-full object-cover" />
+          {preview ? <img src={preview} alt="New profile photo preview" className="h-16 w-16 rounded-lg object-cover" />
             : <Avatar className="h-16 w-16 text-xl" />}
           <div className="flex flex-wrap gap-2">
             <input ref={fileRef} type="file" accept={ACCEPTED.join(',')} className="hidden" onChange={pickPhoto} />
             {pendingFile ? (
               <>
-                <button type="button" disabled={photoBusy} onClick={savePhoto} className="inline-flex items-center gap-1.5 btn-gradient rounded-full px-3 py-2 text-sm disabled:opacity-50">
+                <button type="button" disabled={photoBusy} onClick={savePhoto} className="inline-flex items-center gap-1.5 btn-gradient rounded-lg px-3 py-2 text-sm disabled:opacity-50">
                   {photoBusy && <Loader2 size={14} className="animate-spin" />} Save photo
                 </button>
-                <button type="button" disabled={photoBusy} onClick={() => { setPendingFile(null); setPreview(null) }} className="border border-line rounded-full px-3 py-2 text-sm text-ink-soft">Cancel</button>
+                <button type="button" disabled={photoBusy} onClick={() => { setPendingFile(null); setPreview(null) }} className="border border-line rounded-lg px-3 py-2 text-sm text-ink-soft">Cancel</button>
               </>
             ) : (
               <>
-                <button type="button" onClick={() => fileRef.current?.click()} className="border border-line rounded-full px-3 py-2 text-sm text-ink-soft hover:text-ink">
+                <button type="button" onClick={() => fileRef.current?.click()} className="border border-line rounded-lg px-3 py-2 text-sm text-ink-soft hover:text-ink">
                   {profile?.hasPhoto ? 'Replace photo' : 'Upload photo'}
                 </button>
                 {profile?.hasPhoto && (
-                  <button type="button" disabled={photoBusy} onClick={removePhoto} className="border border-line rounded-full px-3 py-2 text-sm text-status-rejected disabled:opacity-50">Remove</button>
+                  <button type="button" disabled={photoBusy} onClick={removePhoto} className="border border-line rounded-lg px-3 py-2 text-sm text-status-rejected disabled:opacity-50">Remove</button>
                 )}
               </>
             )}
@@ -252,7 +252,7 @@ export default function AccountSettings() {
           <input type="password" autoComplete="new-password" className={input} placeholder="Confirm new password"
             value={pw.confirm} onChange={e => setPw(p => ({ ...p, confirm: e.target.value }))} required />
           <div className="sm:col-span-3 flex items-center gap-3">
-            <button disabled={pwBusy} className="inline-flex items-center gap-1.5 border border-line rounded-full px-4 py-2 text-sm text-ink disabled:opacity-50">
+            <button disabled={pwBusy} className="inline-flex items-center gap-1.5 border border-line rounded-lg px-4 py-2 text-sm text-ink disabled:opacity-50">
               {pwBusy && <Loader2 size={14} className="animate-spin" />} {passwordSet ? 'Change password' : 'Set password'}
             </button>
             <Status message={pwMsg} />
@@ -264,7 +264,7 @@ export default function AccountSettings() {
       {/* Full JSON export is a super-admin tool; regular accounts don't see it. */}
       {profile?.role === 'ADMIN' && <Section title="Your data" icon={Download}>
         <p className="text-sm text-muted mb-3">Download everything you've stored here — profile, applications, resumes, reminders, saved jobs and support requests — as a JSON file.</p>
-        <button type="button" disabled={exporting} onClick={download} className="inline-flex items-center gap-1.5 border border-line rounded-full px-4 py-2 text-sm text-ink disabled:opacity-50">
+        <button type="button" disabled={exporting} onClick={download} className="inline-flex items-center gap-1.5 border border-line rounded-lg px-4 py-2 text-sm text-ink disabled:opacity-50">
           {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} Download my data
         </button>
         <Status message={exportMsg} />
@@ -275,7 +275,7 @@ export default function AccountSettings() {
           Permanently delete your account and all of your data, and disconnect Gmail and Google Calendar. This can't be undone.
         </p>
         <button type="button" onClick={() => { setConfirming(true); setConfirmValue(''); setDeleteMsg(null) }}
-          className="inline-flex items-center gap-1.5 bg-status-rejected text-white rounded-full px-4 py-2 text-sm font-medium hover:opacity-90">
+          className="inline-flex items-center gap-1.5 bg-status-rejected text-white rounded-lg px-4 py-2 text-sm font-medium hover:opacity-90">
           <Trash2 size={14} /> Delete my account
         </button>
       </Section>
@@ -295,9 +295,9 @@ export default function AccountSettings() {
             <Status message={deleteMsg} />
             {passwordSet && <>{resetLink}<Status message={resetMsg} /></>}
             <div className="flex justify-end gap-2 mt-4">
-              <button disabled={deleting} onClick={() => setConfirming(false)} className="border border-line rounded-full px-4 py-2 text-sm">Cancel</button>
+              <button disabled={deleting} onClick={() => setConfirming(false)} className="border border-line rounded-lg px-4 py-2 text-sm">Cancel</button>
               <button disabled={deleting || !confirmValue.trim()} onClick={deleteAccount}
-                className="inline-flex items-center gap-1.5 bg-status-rejected text-white rounded-full px-4 py-2 text-sm font-medium disabled:opacity-50">
+                className="inline-flex items-center gap-1.5 bg-status-rejected text-white rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50">
                 {deleting && <Loader2 size={14} className="animate-spin" />} Delete permanently
               </button>
             </div>

@@ -81,7 +81,8 @@ public class JobDiscoveryController {
     public ResponseEntity<JobDtos.SyncProgressDto> syncProgress(@PathVariable String syncId) {
         SyncProgressStore.SyncProgress p = progressStore.get(syncId);
         JobDiscoveryTask task = discoveryQueue.find(syncId).orElse(null);
-        if (task != null && ("DONE".equals(task.getStatus()) || "FAILED".equals(task.getStatus()))) {
+        // Live progress knows which sources failed; the stored task is the fallback after a restart.
+        if ((p == null || !p.done()) && task != null && ("DONE".equals(task.getStatus()) || "FAILED".equals(task.getStatus()))) {
             boolean done = "DONE".equals(task.getStatus()) || "FAILED".equals(task.getStatus());
             Map<String, String> errors = task.getErrorMessage() == null ? Map.of() : Map.of("error", task.getErrorMessage());
             p = new SyncProgressStore.SyncProgress(task.getStatus().toLowerCase(Locale.ROOT), null, 0,
@@ -107,7 +108,7 @@ public class JobDiscoveryController {
                                          Authentication auth) {
         JobSearch.Criteria criteria = new JobSearch.Criteria(blankToNull(q), blankToNull(location), blankToNull(employmentType),
                 blankToNull(provider), postedAfter, postedBefore, null, countryCode(country), countryCode(preferredCountry));
-        return enrichWithMatchScore(search(criteria, pageable), auth);
+        return enrichWithMatchScore(search(criteria, pageable, auth), auth);
     }
 
     /**
@@ -145,13 +146,15 @@ public class JobDiscoveryController {
         OffsetDateTime effectiveSince = since != null ? since : OffsetDateTime.now().minusDays(7);
         JobSearch.Criteria criteria = new JobSearch.Criteria(blankToNull(q), blankToNull(location), blankToNull(employmentType),
                 blankToNull(provider), null, null, effectiveSince, countryCode(country), countryCode(preferredCountry));
-        return enrichWithMatchScore(search(criteria, pageable), auth);
+        return enrichWithMatchScore(search(criteria, pageable, auth), auth);
     }
 
     /** The page is fetched unsorted because JobSearch applies country-first, relevance, then the requested sort. */
-    private Page<JobPosting> search(JobSearch.Criteria criteria, Pageable pageable) {
+    private Page<JobPosting> search(JobSearch.Criteria criteria, Pageable pageable, Authentication auth) {
         int size = Math.min(Math.max(pageable.getPageSize(), 1), 100);
-        return searchRepository.findAll(JobSearch.spec(criteria, pageable.getSort()), PageRequest.of(pageable.getPageNumber(), size));
+        String level = pageable.getSort().getOrderFor(JobSearch.BEST_CHANCE) == null ? null
+                : preferences.filters(currentUserId(auth)).map(JobSearch.Preferences::experienceLevel).orElse(null);
+        return searchRepository.findAll(JobSearch.spec(criteria, pageable.getSort(), level), PageRequest.of(pageable.getPageNumber(), size));
     }
 
     private Page<JobDtos.JobSummary> enrichWithMatchScore(Page<JobPosting> page, Authentication auth) {
@@ -183,6 +186,8 @@ public class JobDiscoveryController {
         return userRepository.findByEmail(auth.getName()).map(com.smartjobtracker.model.User::getId).orElse(null);
     }
 
+    private static final int MIN_SKILLS_FOR_SCORE = 2;
+
     private Integer computeMatchScore(List<JobSkill> jobSkills, Set<String> userSkills) {
         if (userSkills.isEmpty() || jobSkills.isEmpty()) return null;
         List<String> required = jobSkills.stream()
@@ -193,7 +198,8 @@ public class JobDiscoveryController {
             .filter(s -> "PREFERRED".equals(s.getRequirement()))
             .map(s -> s.getNormalizedName().toLowerCase(Locale.ROOT))
             .toList();
-        if (required.isEmpty() && preferred.isEmpty()) return null;
+        // A single detected skill said "100% match" for unrelated jobs; that is too little to score.
+        if (required.size() + preferred.size() < MIN_SKILLS_FOR_SCORE) return null;
         long matchedReq = required.stream().filter(userSkills::contains).count();
         long matchedPref = preferred.stream().filter(userSkills::contains).count();
         double score;

@@ -5,6 +5,8 @@ import com.smartjobtracker.model.ReminderType;
 import java.time.OffsetDateTime;
 
 public class ReminderResponseDto {
+    /** When the event itself happens; null for reminders without one. remindAt is when we notify. */
+    private OffsetDateTime eventAt;
     private Long id;
     private Long applicationId;
     private OffsetDateTime remindAt;
@@ -16,6 +18,7 @@ public class ReminderResponseDto {
         dto.id = r.getId();
         dto.applicationId = r.getApplicationId();
         dto.remindAt = r.getRemindAt();
+        dto.eventAt = r.getEventAt();
         dto.type = r.getType();
         dto.message = r.getMessage();
         return dto;
@@ -31,4 +34,6 @@ public class ReminderResponseDto {
     public void setType(ReminderType type) { this.type = type; }
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
+    public OffsetDateTime getEventAt() { return eventAt; }
+    public void setEventAt(OffsetDateTime eventAt) { this.eventAt = eventAt; }
 }

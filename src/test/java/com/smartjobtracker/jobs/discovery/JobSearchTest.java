@@ -106,4 +106,48 @@ class JobSearchTest {
         long total = search.count(JobSearch.spec(new JobSearch.Criteria("java", null, null, null, null, null, null, "IN", "IN"), Sort.unsorted()));
         assertEquals(3, total);
     }
+
+    private JobPosting company(JobPosting p, String provider, Integer employees) {
+        p.setProvider(provider); p.setCompanyEmployees(employees);
+        return postings.saveAndFlush(p);
+    }
+
+    private List<String> bestChance(String level) {
+        return search.findAll(JobSearch.spec(new JobSearch.Criteria(null, null, null, null, null, null, null, null, "IN"),
+                Sort.by(Sort.Direction.DESC, JobSearch.BEST_CHANCE, "postedAt"), level), PageRequest.of(0, 20))
+                .getContent().stream().map(JobPosting::getTitle).toList();
+    }
+
+    @Test
+    void bestChancePutsEntryLevelAndSmallCompaniesFirstAndSeniorLast() {
+        company(save("Senior Java Developer", "Big", "Pune, India", "IN", 0), "jobspy", 10000);
+        company(save("Java Developer", "Big", "Pune, India", "IN", 0), "official", null);
+        company(save("Java Developer (small)", "Tiny", "Pune, India", "IN", 3), "jobspy", 50);
+        company(save("Java Developer - Fresher", "Tiny", "Pune, India", "IN", 5), "jobspy", 50);
+        company(save("Junior Java Developer, undated", "Acme", "Pune, India", "IN", null), "jobspy", null);
+        save("Java Trainee abroad", "Acme", "Austin, TX", "US", 0);
+
+        assertEquals(List.of("Java Developer - Fresher", "Java Developer (small)", "Junior Java Developer, undated",
+                "Java Developer", "Senior Java Developer", "Java Trainee abroad"), bestChance("FRESHER"));
+        assertEquals(bestChance("FRESHER"), bestChance(null), "early career is the default");
+        assertEquals("Java Developer (small)", bestChance("SENIOR").get(0), "entry-level titles aren't favoured for senior users");
+    }
+
+    @Test
+    void entryLevelSmallCompanyAndRoleMatching() {
+        for (String title : List.of("Software Engineer - Fresher", "Jr. QA Tester", "Entry-Level Developer", "Software Engineer I", "Software Engineer, New Grad"))
+            assertTrue(JobSearch.isEntryLevel(title), title);
+        for (String title : List.of("Software Engineer II", "Senior Manager, Graduate Hiring", "Internal Tools Engineer", "International Sales"))
+            assertFalse(JobSearch.isEntryLevel(title), title);
+        assertFalse(JobSearch.isEntryLevel(null));
+        assertTrue(JobSearch.isSmallCompany(200));
+        assertFalse(JobSearch.isSmallCompany(201));
+        assertFalse(JobSearch.isSmallCompany(null), "unknown size is never called small");
+
+        List<String> roles = List.of("Software Engineer fresher", "Business Analyst fresher");
+        assertTrue(JobSearch.titleMatchesAnyRole("Software Engineer, New Grad", roles));
+        assertTrue(JobSearch.titleMatchesAnyRole("Business Analyst", roles));
+        assertFalse(JobSearch.titleMatchesAnyRole("Field and Events Marketing Manager, Canada", roles));
+        assertTrue(JobSearch.titleMatchesAnyRole("Anything", List.of()), "no roles, no restriction");
+    }
 }

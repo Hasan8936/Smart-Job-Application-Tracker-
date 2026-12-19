@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Plus, Search } from 'lucide-react'
 import api from '../api/axios'
 import Layout from '../components/Layout'
@@ -12,7 +13,8 @@ export default function Applications() {
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [params] = useSearchParams() // the dashboard's stages link here with ?status=
+  const [statusFilter, setStatusFilter] = useState(STATUS_ORDER.includes(params.get('status')) ? params.get('status') : 'ALL')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [form, setForm] = useState(emptyForm)
   const [editingId, setEditingId] = useState(null)
@@ -90,7 +92,7 @@ export default function Applications() {
       actions={
         <button
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 btn-gradient text-sm font-medium px-3.5 py-2 rounded-full"
+          className="inline-flex items-center gap-1.5 btn-gradient text-sm font-medium px-3.5 py-2 rounded-lg"
         >
           <Plus size={15} /> Add application
         </button>

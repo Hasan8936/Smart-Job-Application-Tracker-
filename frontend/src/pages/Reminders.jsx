@@ -165,7 +165,7 @@ export default function Reminders() {
             {reminderError && <p className="text-sm text-status-rejected">{reminderError}</p>}
             <button
               disabled={saving}
-              className="w-full inline-flex items-center justify-center gap-1.5 btn-gradient text-sm font-medium px-4 py-2.5 rounded-full disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-1.5 btn-gradient text-sm font-medium px-4 py-2.5 rounded-lg disabled:opacity-50"
             >
               <Plus size={15} /> {saving ? 'Saving…' : 'Add reminder'}
             </button>
@@ -224,21 +224,29 @@ export default function Reminders() {
       </div>
       {preferences && <section className="mt-6 bg-surface border border-line rounded-xl2 shadow-card p-5">
         <div className="flex items-center gap-2 mb-3"><Settings2 size={16} /><h2 className="font-display text-[15px] text-ink">Reminder preferences</h2></div>
-        <form onSubmit={savePreferences} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <label className="sm:col-span-2 text-xs font-medium text-muted">Timezone<input className="mt-1 w-full px-3 py-2 rounded-lg border border-line bg-paper text-sm text-ink" value={preferences.timezone} onChange={(e) => setPreferences({ ...preferences, timezone: e.target.value })} /></label>
-          {[['interviewsEnabled', 'Interviews'], ['assessmentsEnabled', 'Assessments'], ['deadlinesEnabled', 'Deadlines'], ['followUpsEnabled', 'Follow-ups']].map(([key, label]) => <label key={key} className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={preferences[key]} onChange={(e) => setPreferences({ ...preferences, [key]: e.target.checked })} />{label}</label>)}
-          {[['interviewOffsetsHours', 'Interview offsets (hours)'], ['assessmentOffsetsHours', 'Assessment offsets (hours)'], ['deadlineOffsetsHours', 'Deadline offsets (hours)'], ['followUpOffsetsHours', 'Follow-up offsets (hours)']].map(([key, label]) => <label key={key} className="text-xs font-medium text-muted">{label}<input className="mt-1 w-full px-3 py-2 rounded-lg border border-line bg-paper text-sm text-ink" value={offsetText(preferences[key])} onChange={(e) => setPreferences({ ...preferences, [key]: parseOffsets(e.target.value) })} /></label>)}
-          <button disabled={preferenceSaving} className="sm:col-span-2 lg:col-span-4 w-fit inline-flex items-center gap-1.5 btn-gradient text-sm font-medium px-4 py-2.5 rounded-full disabled:opacity-50">{preferenceSaving ? 'Saving...' : 'Save preferences'}</button>
+        <form onSubmit={savePreferences} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <label className="sm:col-span-2 lg:col-span-4 text-sm font-medium text-ink">Timezone<input className="block mt-1 w-full sm:max-w-xs px-3 py-2 rounded-lg border border-line bg-paper text-sm text-ink" value={preferences.timezone} onChange={(e) => setPreferences({ ...preferences, timezone: e.target.value })} /></label>
+          {[['interviews', 'Interviews', 'interviewOffsetsHours'], ['assessments', 'Assessments', 'assessmentOffsetsHours'], ['deadlines', 'Deadlines', 'deadlineOffsetsHours'], ['followUps', 'Follow-ups', 'followUpOffsetsHours']].map(([key, label, offsets]) => {
+            const enabled = `${key}Enabled`
+            return (
+              <fieldset key={key} className="min-w-0 border-t border-line pt-3">
+                <legend className="sr-only">{label}</legend>
+                <label className="flex items-center gap-2 text-sm font-medium text-ink"><input type="checkbox" className="accent-accent h-4 w-4" checked={preferences[enabled]} onChange={(e) => setPreferences({ ...preferences, [enabled]: e.target.checked })} />{label}</label>
+                <label className="block mt-2 text-xs text-muted">Hours before<input className="mt-1 w-full px-3 py-2 rounded-lg border border-line bg-paper text-sm text-ink" value={offsetText(preferences[offsets])} onChange={(e) => setPreferences({ ...preferences, [offsets]: parseOffsets(e.target.value) })} /></label>
+              </fieldset>
+            )
+          })}
+          <button disabled={preferenceSaving} className="sm:col-span-2 lg:col-span-4 w-fit inline-flex items-center gap-1.5 btn-gradient text-sm font-medium px-4 py-2.5 rounded-lg disabled:opacity-50">{preferenceSaving ? 'Saving...' : 'Save preferences'}</button>
         </form>
       </section>}
       {/* WhatsApp reminders aren't live yet: explain instead of showing a form that can't deliver. */}
       <section className="mt-6 bg-surface border border-line rounded-xl2 shadow-card p-5">
         <div className="flex items-center gap-2 mb-2">
           <MessageCircle size={16} /><h2 className="font-display text-[15px] text-ink">WhatsApp notifications</h2>
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-violet-600 bg-violet-500/10 border border-violet-400/40 rounded-full px-2 py-0.5">Coming soon</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-accent bg-accent-soft border border-accent/40 rounded-full px-2 py-0.5">Coming soon</span>
         </div>
         <p className="text-sm text-muted mb-3">Get interview and follow-up reminders on WhatsApp. Email reminders work today.</p>
-        <button type="button" onClick={() => setWhatsappInfo(true)} className="border border-line text-ink-soft text-sm font-medium px-4 py-2.5 rounded-full hover:border-ink/30">Set up WhatsApp</button>
+        <button type="button" onClick={() => setWhatsappInfo(true)} className="border border-line text-ink-soft text-sm font-medium px-4 py-2.5 rounded-lg hover:border-ink/30">Set up WhatsApp</button>
       </section>
       <ComingSoonModal open={whatsappInfo} onClose={() => setWhatsappInfo(false)} icon={MessageCircle} title="WhatsApp reminders are coming soon"
         points={['Interview, assessment and follow-up reminders on WhatsApp', 'Opt-in only, with a verified phone number', 'Turn it off any time']}>
@@ -281,7 +289,7 @@ export default function Reminders() {
                 type="button"
                 disabled={calendarBusy}
                 onClick={connectCalendar}
-                className="inline-flex items-center gap-1.5 btn-gradient text-sm font-medium px-4 py-2.5 rounded-full disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 btn-gradient text-sm font-medium px-4 py-2.5 rounded-lg disabled:opacity-50"
               >
                 <Calendar size={15} />{calendarBusy ? 'Redirecting…' : 'Connect Google Calendar'}
               </button>

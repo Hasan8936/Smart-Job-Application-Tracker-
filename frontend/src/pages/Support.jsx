@@ -65,7 +65,7 @@ export default function Support() {
   return (
     <Layout title="Help & support" subtitle="Ask a question or report a problem — we'll reply here and by email."
       actions={!creating && !open && (
-        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 btn-gradient rounded-full px-4 py-2 text-sm font-medium">
+        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 btn-gradient rounded-lg px-4 py-2 text-sm font-medium">
           <Plus size={15} /> New request
         </button>
       )}>
@@ -83,10 +83,10 @@ export default function Support() {
             <textarea className={input} rows={5} maxLength={5000} required placeholder="What happened? Include steps to reproduce if it's a bug."
               value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
             <div className="flex gap-2">
-              <button disabled={busy} className="inline-flex items-center gap-1.5 btn-gradient rounded-full px-4 py-2 text-sm font-medium disabled:opacity-50">
+              <button disabled={busy} className="inline-flex items-center gap-1.5 btn-gradient rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50">
                 {busy && <Loader2 size={14} className="animate-spin" />} Send request
               </button>
-              <button type="button" onClick={() => setCreating(false)} className="border border-line rounded-full px-4 py-2 text-sm">Cancel</button>
+              <button type="button" onClick={() => setCreating(false)} className="border border-line rounded-lg px-4 py-2 text-sm">Cancel</button>
             </div>
           </form>
         )}
@@ -105,7 +105,7 @@ export default function Support() {
             {open.status !== 'CLOSED' ? (
               <form onSubmit={sendReply} className="mt-4 flex gap-2">
                 <textarea className={input} rows={2} maxLength={5000} placeholder="Write a reply…" value={reply} onChange={e => setReply(e.target.value)} />
-                <button disabled={busy || !reply.trim()} className="self-end inline-flex items-center gap-1.5 btn-gradient rounded-full px-3 py-2 text-sm disabled:opacity-50" aria-label="Send reply">
+                <button disabled={busy || !reply.trim()} className="self-end inline-flex items-center gap-1.5 btn-gradient rounded-lg px-3 py-2 text-sm disabled:opacity-50" aria-label="Send reply">
                   {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                 </button>
               </form>

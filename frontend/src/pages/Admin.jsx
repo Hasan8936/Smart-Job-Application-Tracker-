@@ -106,7 +106,7 @@ function UserDetail({ id, onBack, onOpenTicket }) {
           </select>
           <input className={`${input} flex-1 min-w-[12rem]`} placeholder="Note" maxLength={2000} value={flag.note}
             onChange={e => setFlag(f => ({ ...f, note: e.target.value }))} />
-          <button disabled={busy} className="inline-flex items-center gap-1.5 btn-gradient rounded-full px-3 py-2 text-sm"><Flag size={14} /> Add flag</button>
+          <button disabled={busy} className="inline-flex items-center gap-1.5 btn-gradient rounded-lg px-3 py-2 text-sm"><Flag size={14} /> Add flag</button>
         </form>
         {user.flags.length === 0 ? <p className="text-xs text-muted">No flags.</p> : (
           <ul className="divide-y divide-line">
@@ -170,7 +170,7 @@ function UsersTab({ onOpenTicket }) {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input className={`${input} w-full pl-9`} placeholder="Search by email or name" value={q} onChange={e => setQ(e.target.value)} />
         </div>
-        <button className="btn-gradient rounded-full px-4 text-sm">Search</button>
+        <button className="btn-gradient rounded-lg px-4 text-sm">Search</button>
       </form>
       {error && <p className="text-sm text-status-rejected">{error}</p>}
       {!page ? <Loader2 size={18} className="animate-spin text-muted" /> : (
@@ -228,14 +228,14 @@ function TicketDetail({ id, onBack }) {
           <select disabled={busy} className={input} value={ticket.status} onChange={e => act(() => updateTicket(ticket.id, { status: e.target.value }))}>
             {TICKET_STATUSES.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
           </select>
-          <button disabled={busy} onClick={() => act(() => updateTicket(ticket.id, { assign: true }))} className="border border-line rounded-full px-3 py-2 text-xs">Assign to me</button>
+          <button disabled={busy} onClick={() => act(() => updateTicket(ticket.id, { assign: true }))} className="border border-line rounded-lg px-3 py-2 text-xs">Assign to me</button>
         </div>
       </div>
       {error && <p className="text-sm text-status-rejected mb-2">{error}</p>}
       <Conversation messages={ticket.messages} />
       <form onSubmit={e => { e.preventDefault(); if (reply.trim()) act(async () => { const t = await adminReply(ticket.id, reply); setReply(''); return t }) }} className="mt-4 flex gap-2">
         <textarea className={`${input} w-full`} rows={3} maxLength={5000} placeholder="Reply to the user (they'll also get an email)…" value={reply} onChange={e => setReply(e.target.value)} />
-        <button disabled={busy || !reply.trim()} className="self-end inline-flex items-center gap-1.5 btn-gradient rounded-full px-3 py-2 text-sm disabled:opacity-50" aria-label="Send reply">
+        <button disabled={busy || !reply.trim()} className="self-end inline-flex items-center gap-1.5 btn-gradient rounded-lg px-3 py-2 text-sm disabled:opacity-50" aria-label="Send reply">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
         </button>
       </form>

@@ -10,10 +10,10 @@
     <link rel="canonical" href="https://smartjobtracker.indevs.in/" />
     <meta name="description" content="Free AI job application tracker. Track every application from Applied to Offer, match your resume to job descriptions with an explainable score, discover jobs from Greenhouse, Lever and Ashby, and get interview reminders." />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
-    <meta name="theme-color" content="#07021a" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="application-name" content="Smart Job Tracker" />
     <script>
-      (() => { try { const saved = localStorage.getItem('smart-job-tracker-theme'); const theme = saved === 'dark' || saved === 'light' ? saved : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.dataset.theme = theme; document.documentElement.style.colorScheme = theme } catch (_) {} })();
+      (() => { try { const theme = localStorage.getItem('smart-job-tracker-theme-v2') === 'dark' ? 'dark' : 'light'; document.documentElement.dataset.theme = theme; document.documentElement.style.colorScheme = theme } catch (_) {} })();
     </script>
     <!-- Open Graph / Social Preview -->
     <meta property="og:type" content="website" />
@@ -36,21 +36,19 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Fonts load without blocking first paint (display=swap already shows fallback text first). -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Calistoga:ital@0;1&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Calistoga:ital@0;1&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'" />
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Calistoga:ital@0;1&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" /></noscript>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:ital,wght@0,400..700;1,400&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:ital,wght@0,400..700;1,400&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:ital,wght@0,400..700;1,400&display=swap" /></noscript>
     <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://smartjobtracker.indevs.in/#organization","name":"Smart Job Tracker","url":"https://smartjobtracker.indevs.in/","logo":"https://smartjobtracker.indevs.in/logo.svg","sameAs":["https://github.com/Hasan8936/Smart-Job-Application-Tracker-"]},{"@type":"WebSite","@id":"https://smartjobtracker.indevs.in/#website","url":"https://smartjobtracker.indevs.in/","name":"Smart Job Tracker","publisher":{"@id":"https://smartjobtracker.indevs.in/#organization"},"inLanguage":"en"},{"@type":"SoftwareApplication","name":"Smart Job Tracker","url":"https://smartjobtracker.indevs.in/","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"Free AI job application tracker: track applications from Applied to Offer, match your resume to job descriptions with an explainable score, discover jobs from Greenhouse, Lever and Ashby, and get interview reminders by email and Google Calendar.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"sameAs":["https://github.com/Hasan8936/Smart-Job-Application-Tracker-"],"publisher":{"@id":"https://smartjobtracker.indevs.in/#organization"},"image":"https://smartjobtracker.indevs.in/og-image.png","featureList":["Job application pipeline with status history","Explainable resume-to-job match score","Job discovery from Greenhouse, Lever and Ashby","Optional read-only Gmail sync for status updates","Interview and follow-up reminders by email","Google Calendar integration","Resume builder and tailoring that never invents experience"]}]}</script>
     <style>
         /* Boot loader: plain CSS because Tailwind isn't loaded yet. */
-        .boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #fafafa; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-        html[data-theme='dark'] .boot { background: #07101f; }
-        .boot-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 36px; border-radius: 20px; background: #ffffff; border: 1px solid #e8e8e8; box-shadow: 0 18px 50px rgba(24, 25, 37, .10); animation: boot-in .25s ease-out both; }
-        html[data-theme='dark'] .boot-card { background: #0f1d36; border-color: rgba(148, 163, 184, .26); box-shadow: 0 18px 50px rgba(0, 0, 0, .35); }
+        .boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #ffffff; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+        html[data-theme='dark'] .boot { background: #0c1426; }
+        .boot-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 36px; border-radius: 20px; animation: boot-in .25s ease-out both; }
         .boot-card img { border-radius: 12px; }
-        html[data-theme='dark'] .boot-card img { box-shadow: 0 0 0 1.5px rgba(196, 181, 253, .55); } /* near-black favicon vs navy card */
-        .boot-card p { margin: 0; font-size: 14px; font-weight: 500; color: #4b5563; }
+        .boot-card p { margin: 0; font-size: 14px; font-weight: 500; color: #475570; }
         html[data-theme='dark'] .boot-card p { color: #cbd5e1; }
-        .boot-spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(168, 85, 247, .22); border-top-color: #a855f7; animation: boot-spin .8s linear infinite; }
+        .boot-spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(29, 84, 245, .18); border-top-color: #1d54f5; animation: boot-spin .8s linear infinite; }
         @keyframes boot-spin { to { transform: rotate(360deg); } }
         @keyframes boot-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { .boot-spinner, .boot-card { animation: none; } }

@@ -86,7 +86,7 @@ export default function Register() {
         {error && <p className="text-sm text-status-rejected">{error}</p>}
         <button
           disabled={loading}
-          className="btn-gradient w-full inline-flex items-center justify-center gap-2 text-sm font-semibold py-2.5 rounded-full shadow-glow disabled:opacity-50"
+          className="btn-gradient w-full inline-flex items-center justify-center gap-2 text-sm font-semibold py-2.5 rounded-lg disabled:opacity-50"
         >
           {loading ? 'Creating account…' : 'Create account'} {!loading && <ArrowRight size={15} />}
         </button>

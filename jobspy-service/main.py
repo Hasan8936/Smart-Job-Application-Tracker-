@@ -1,6 +1,9 @@
 import os
 import threading
 import time
+from itertools import zip_longest
+
+import logging
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -8,12 +11,15 @@ from typing import List, Optional
 import pandas as pd
 import jobspy
 
-app = FastAPI(title="JobSpy Service", version="1.3.0")
+log = logging.getLogger("jobspy-service")
+app = FastAPI(title="JobSpy Service", version="1.4.0")
 
 DEFAULT_COUNTRY = os.getenv("JOBSPY_COUNTRY", "India")
 CACHE_SECONDS = int(os.getenv("JOBSPY_CACHE_SECONDS", "600"))
 MAX_QUERIES = int(os.getenv("JOBSPY_MAX_QUERIES", "3"))
 MAX_RESULTS = int(os.getenv("JOBSPY_MAX_RESULTS", "30"))
+# Upper bound for one /search response, across all queries and job boards.
+MAX_RESPONSE_JOBS = int(os.getenv("JOBSPY_MAX_RESPONSE_JOBS", "60"))
 DESCRIPTION_LIMIT = int(os.getenv("JOBSPY_DESCRIPTION_LIMIT", "12000"))
 # Render's smallest instances cannot run several browser-like scrapes at once.
 # A second request receives 429 and the Java client retries it instead of exhausting RAM.
@@ -44,17 +50,34 @@ def search_jobs(req: SearchRequest):
             queries = [req.keywords.strip()]
         # Keep one scrape active at a time. The Java API queue serializes bursts before they reach here.
         batches = [_search_cached(req, query) for query in queries]
-        seen, result = set(), []
-        for batch in batches:
-            for job in batch:
-                key = job["externalId"] or job["applyUrl"]
-                if key in seen:
-                    continue
-                seen.add(key)
-                result.append(job)
-        return {"jobs": result[: min(MAX_RESULTS, req.results_wanted * max(1, len(queries)))]}
+        wanted = req.results_wanted * len(queries) * max(1, len(req.site_names))
+        return {"jobs": _balanced(batches, min(MAX_RESPONSE_JOBS, wanted))}
     finally:
         _SEARCH_SLOT.release()
+
+
+def _balanced(batches, limit: int):
+    """Takes jobs in turn from every (query, job board) pair until `limit`, skipping duplicates.
+
+    JobSpy sorts its results by board name, so cutting the plain list kept Indeed and dropped every LinkedIn job.
+    """
+    groups = {}
+    for index, batch in enumerate(batches):
+        for job in batch:
+            groups.setdefault((index, job["source"]), []).append(job)
+    seen, result = set(), []
+    for turn in zip_longest(*groups.values()):
+        for job in turn:
+            if job is None:
+                continue
+            key = job["externalId"] or job["applyUrl"]
+            if key in seen:
+                continue
+            if len(result) >= limit:
+                return result
+            seen.add(key)
+            result.append(job)
+    return result
 
 
 def _search_cached(req: SearchRequest, query: str):
@@ -74,8 +97,27 @@ def _search_cached(req: SearchRequest, query: str):
 
 
 def _search(req: SearchRequest, query: str):
+    try:
+        return _scrape(req, query, req.site_names)
+    except Exception as error:  # one blocked board fails the whole combined scrape
+        if len(req.site_names) < 2:
+            raise
+        log.warning("Combined scrape failed (%s); trying each board separately", type(error).__name__)
+    result, failures = [], 0
+    for site in req.site_names:
+        try:
+            result.extend(_scrape(req, query, [site]))
+        except Exception as error:
+            failures += 1
+            log.warning("Scrape failed for %s: %s", site, type(error).__name__)
+    if failures == len(req.site_names):
+        raise HTTPException(status_code=502, detail="All job boards failed")
+    return result
+
+
+def _scrape(req: SearchRequest, query: str, sites: List[str]):
     jobs_df = jobspy.scrape_jobs(
-        site_name=req.site_names,
+        site_name=sites,
         search_term=query,
         location=req.location if req.location else None,
         results_wanted=req.results_wanted,
@@ -102,6 +144,8 @@ def _search(req: SearchRequest, query: str):
             "salaryCurrency": _str(row.get("currency")),
             "salaryPeriod": _str(row.get("interval")),
             "source": _str(row.get("site")),
+            # Size label as the board states it, e.g. "51 to 200"; blank when not listed (LinkedIn never lists it).
+            "companySize": _str(row.get("company_num_employees")),
         })
     return result
 

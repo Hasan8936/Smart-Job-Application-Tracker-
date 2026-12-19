@@ -58,7 +58,7 @@ export default function CookieBanner() {
         </button>
         <button
           onClick={() => respond('accepted')}
-          className="flex-1 h-10 rounded-full btn-gradient text-sm font-medium"
+          className="flex-1 h-10 rounded-lg btn-gradient text-sm font-medium"
         >
           Accept
         </button>

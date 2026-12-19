@@ -1,97 +1,36 @@
-import React, { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react'
-import { usePageMeta, useJsonLd } from '../lib/pageMeta'
+import React, { useContext, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowRight, Menu, Plus, X } from 'lucide-react'
+import { usePageMeta, useJsonLd } from '../lib/pageMeta'
 import BrandLogo from '../components/BrandLogo'
-import HeroCareerArtwork from '../components/HeroCareerArtwork'
+import StageTrack from '../components/StageTrack'
 import { AuthContext } from '../context/AuthContext'
-import './landing-page.css'
 
-// Lazy: keeps three.js out of the landing chunk so the hero text (LCP) renders without waiting for it.
-const GlobeCanvas = lazy(() => import('../components/GlobeCanvas'))
+const NAV = [['#features', 'Features'], ['#how-it-works', 'How it works'], ['#faq', 'FAQ']]
 
-/* ── Feature card data ──────────────────────────────────────── */
-const FEATURES = [
-  {
-    icon: '🎯',
-    iconBg: 'linear-gradient(135deg,rgba(124,58,237,.3),rgba(167,139,250,.15))',
-    title: 'AI Resume Matching',
-    desc: 'Gemini-powered semantic analysis matches your resume to any job description — ranked score, matched keywords, and actionable missing skills.',
-    detail: { bg: 'rgba(124,58,237,.1)', border: 'rgba(124,58,237,.25)', text: 'Explainable score', sub: 'Matched and missing skills listed' },
-  },
-  {
-    icon: '📋',
-    iconBg: 'linear-gradient(135deg,rgba(0,242,254,.2),rgba(56,189,248,.1))',
-    title: 'Smart Application Pipeline',
-    desc: 'Track every application across Applied → OA → Interview → Offer — with full status history, notes, and one-click stage updates.',
-    chips: ['Applied', 'OA', 'Interview', 'Offer'],
-  },
-  {
-    icon: '🔔',
-    iconBg: 'linear-gradient(135deg,rgba(16,185,129,.2),rgba(56,189,248,.1))',
-    title: 'Multi-Channel Reminders',
-    desc: 'Never miss a follow-up. Get interview and follow-up reminders by email, with timing you set per application. WhatsApp is coming soon.',
-    chips: ['Email', 'Google Calendar', 'WhatsApp (soon)'],
-  },
-  {
-    icon: '🔍',
-    iconBg: 'linear-gradient(135deg,rgba(167,139,250,.2),rgba(124,58,237,.1))',
-    title: 'Job Discovery Engine',
-    desc: 'Live job postings from Greenhouse, Lever, and Ashby company career pages — de-duplicated, normalised, and tailored to your profile.',
-    chips: ['Greenhouse', 'Lever', 'Ashby'],
-  },
-  {
-    icon: '📧',
-    iconBg: 'linear-gradient(135deg,rgba(245,158,11,.2),rgba(251,191,36,.1))',
-    title: 'Gmail Auto-Sync',
-    desc: 'Optionally connect Gmail with read-only access so AI can classify recruitment emails — interview invites, rejections, and status updates flow into your pipeline.',
-    detail: { bg: 'rgba(245,158,11,.08)', border: 'rgba(245,158,11,.2)', text: 'Auto-import from inbox', sub: 'No manual entry needed' },
-  },
-  {
-    icon: '🎤',
-    iconBg: 'linear-gradient(135deg,rgba(139,92,246,.25),rgba(0,242,254,.12))',
-    title: 'AI Interview Prep',
-    desc: 'Role-specific question banks, answer frameworks, and Gemini feedback — tailored to the exact JD and your candidate profile.',
-    detail: { bg: 'rgba(139,92,246,.1)', border: 'rgba(139,92,246,.25)', text: 'Questions from your JD', sub: 'Personalised to your resume' },
-  },
+const EXAMPLE_COUNTS = { APPLIED: 8, OA: 3, INTERVIEW: 2, OFFER: 1 }
+const EXAMPLE_JOBS = [
+  { title: 'Junior Java Developer', company: 'Small product company', place: 'Pune', tags: ['Entry level', 'Small company'] },
+  { title: 'Graduate Data Analyst', company: 'Analytics startup', place: 'Bengaluru', tags: ['Entry level'] },
 ]
 
+// The order a job search actually runs in.
 const STEPS = [
-  { num: '01', color: 'linear-gradient(135deg,#7c3aed,#a78bfa)', title: 'Upload Your Resume', desc: 'Drop your PDF or DOCX and we extract your skills, experience, and profile automatically.' },
-  { num: '02', color: 'linear-gradient(135deg,#0e7490,#00f2fe)', title: 'Discover & Apply', desc: 'Browse live postings from Greenhouse, Lever, and Ashby filtered for your target roles.' },
-  { num: '03', color: 'linear-gradient(135deg,#065f46,#10b981)', title: 'Track & Get Reminded', desc: 'Every stage update, follow-up, and interview lands in your inbox and calendar.' },
-  { num: '04', color: 'linear-gradient(135deg,#92400e,#f59e0b)', title: 'Land Your Offer', desc: 'AI prep, resume tailoring, and a complete audit trail — so you walk in confident.' },
-]
-
-// Product facts only — no outcome claims we can't measure.
-const HERO_SLIDES = [
   {
-    kicker: '01 / MATCH WITH CONFIDENCE',
-    title: 'Know your edge before you apply.',
-    body: 'Turn every job description into a clear, explainable match score — with the skills that move you forward.',
-    accent: '#a78bfa',
-    type: 'match',
+    title: 'Find jobs you can get',
+    desc: 'Postings from LinkedIn, Indeed and company career pages on Greenhouse, Lever and Ashby land in one list, without the repeats. Entry-level roles and smaller companies can go first.',
+    points: ['Pick your roles and cities once', 'Salary shown when the employer lists it', 'Every job links to the original posting'],
   },
   {
-    kicker: '02 / SEE THE WHOLE SEARCH',
-    title: 'Your job search, in one sharp view.',
-    body: 'Move from Applied to Offer without losing the thread. Every application, note, and next step stays in sync.',
-    accent: '#00f2fe',
-    type: 'pipeline',
+    title: 'See how well you fit',
+    desc: 'Upload your resume and compare it with any job description. You get a score, and the reasons behind it.',
+    points: ['Skills that match, and skills that are missing', 'Tailoring that only uses what is already in your resume', 'Interview questions drawn from the job description'],
   },
   {
-    kicker: '03 / SHOW UP READY',
-    title: 'Walk into every interview prepared.',
-    body: 'Get role-specific prompts, reminders, and answer frameworks built around your resume — not a generic template.',
-    accent: '#10b981',
-    type: 'prep',
+    title: 'Keep every application moving',
+    desc: 'Each application has a stage and a history, so you always know what is waiting on you and what is waiting on them.',
+    points: ['Interview and follow-up reminders by email', 'Interviews on your Google Calendar', 'Optional read-only Gmail connection that suggests status updates'],
   },
-]
-
-const STATS = [
-  { num: '6', label: 'Pipeline Stages', sub: 'Applied to Offer, plus Rejected and Withdrawn', color: '#a78bfa' },
-  { num: '3', label: 'Career-Page Sources', sub: 'Greenhouse · Lever · Ashby', color: '#00f2fe' },
-  { num: '2', label: 'Reminder Channels', sub: 'Email and Google Calendar', color: '#10b981' },
-  { num: 'Free', label: 'To Get Started', sub: 'No credit card required', color: '#f59e0b' },
 ]
 
 export const FAQS = [
@@ -110,349 +49,147 @@ const FAQ_JSON_LD = {
   mainEntity: FAQS.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
 }
 
-/* ── Landing Page ───────────────────────────────────────────── */
+const container = 'max-w-6xl mx-auto px-5 sm:px-8'
+const primary = 'btn-gradient inline-flex items-center justify-center gap-2 rounded-lg font-semibold'
+
 export default function LandingPage() {
   usePageMeta({ title: 'Smart Job Tracker – Free AI Job Application Tracker & Resume Matcher', description: 'Free AI job application tracker: match your resume to job descriptions, discover jobs from Greenhouse, Lever and Ashby, and get interview reminders by email and Google Calendar.', path: '/' })
   useJsonLd('ld-faq', FAQ_JSON_LD)
-  // Signed-in visitors still see the landing page; they just get a Dashboard shortcut instead of sign-in CTAs.
+  // Signed-in visitors still see the landing page; they just get a Dashboard shortcut instead of sign-in buttons.
   const { user } = useContext(AuthContext)
   const signedIn = Boolean(user)
-  const n1Ref = useRef(null)
-  const n2Ref = useRef(null)
-  const n3Ref = useRef(null)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [activeSlide, setActiveSlide] = useState(0)
-  const [isCarouselPaused, setIsCarouselPaused] = useState(false)
-  const [dragStart, setDragStart] = useState(null)
-  const [showGlobe, setShowGlobe] = useState(false)
-
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
-
-    let idleId
-    let timeoutId
-    const show = () => setShowGlobe(true)
-
-    if (typeof window.requestIdleCallback === 'function') {
-      idleId = window.requestIdleCallback(show, { timeout: 1800 })
-    } else {
-      timeoutId = window.setTimeout(show, 1800)
-    }
-
-    return () => {
-      if (idleId !== undefined) window.cancelIdleCallback?.(idleId)
-      window.clearTimeout(timeoutId)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (isCarouselPaused) return undefined
-    const timer = setInterval(() => setActiveSlide((current) => (current + 1) % HERO_SLIDES.length), 5200)
-    return () => clearInterval(timer)
-  }, [isCarouselPaused])
-
-  const goToSlide = (index) => setActiveSlide((index + HERO_SLIDES.length) % HERO_SLIDES.length)
-  const handlePointerDown = (event) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return
-    // Let links/buttons inside the hero receive their click. Pointer capture
-    // here would retarget the click to the <section> and swallow navigation.
-    if (event.target.closest('a, button')) return
-    setDragStart(event.clientX)
-  }
-  const handlePointerUp = (event) => {
-    if (dragStart === null) return
-    const delta = event.clientX - dragStart
-    if (Math.abs(delta) > 45) goToSlide(activeSlide + (delta < 0 ? 1 : -1))
-    setDragStart(null)
-  }
-
-  // Staggered card fade-in
-  useEffect(() => {
-    const timers = [
-      setTimeout(() => n1Ref.current?.classList.add('lp-in'), 600),
-      setTimeout(() => n3Ref.current?.classList.add('lp-in'), 820),
-      setTimeout(() => n2Ref.current?.classList.add('lp-in'), 1050),
-    ]
-    return () => timers.forEach(clearTimeout)
-  }, [])
+  const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <div className="lp">
-      {/* ── Header ── */}
-      <header className="lp-header">
-        <div className="lp-header-inner">
-          <BrandLogo className="lp-brand-logo" variant="void" />
-          <nav className="lp-nav">
-            <a href="#features">Features</a>
-            <a href="#how-it-works">How it works</a>
-            <a href="#faq">FAQ</a>
+    <div className="min-h-screen bg-surface text-ink">
+      <header className="sticky top-0 z-30 bg-surface/95 border-b border-line">
+        <div className={`${container} h-16 sm:h-20 flex items-center gap-8`}>
+          <Link to="/" aria-label="Smart Job Tracker home"><BrandLogo className="h-8 sm:h-9 w-auto" /></Link>
+          <nav aria-label="Main" className="hidden md:flex gap-7 font-medium text-ink-soft">
+            {NAV.map(([href, label]) => <a key={href} href={href} className="hover:text-ink">{label}</a>)}
           </nav>
-          <div className="lp-nav-cta">
+          <div className="ml-auto hidden md:flex items-center gap-5">
             {signedIn ? (
-              <Link to="/dashboard" className="lp-btn lp-btn-primary lp-btn-sm">Go to dashboard</Link>
+              <Link to="/dashboard" className={`${primary} h-11 px-5`}>Go to dashboard</Link>
             ) : (
               <>
-                <Link to="/login" className="lp-sign-in">Sign in</Link>
-                <Link to="/register" className="lp-btn lp-btn-primary lp-btn-sm">Get started free</Link>
+                <Link to="/login" className="font-semibold hover:text-accent">Sign in</Link>
+                <Link to="/register" className={`${primary} h-11 px-5`}>Get started free</Link>
               </>
             )}
           </div>
-          {/* Mobile hamburger — only visible ≤600px */}
-          <button
-            className="lp-mobile-menu-btn"
-            onClick={() => setMobileMenuOpen(true)}
-            aria-label="Open menu"
-          >
-            <span className="lp-ham-line" />
-            <span className="lp-ham-line" />
-            <span className="lp-ham-line" />
+          <button onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="mobile-menu" aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            className="md:hidden ml-auto h-11 w-11 rounded-lg border border-line flex items-center justify-center">
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
+        {menuOpen && (
+          <nav id="mobile-menu" aria-label="Mobile" className="md:hidden border-t border-line px-5 py-4 flex flex-col gap-1 bg-surface">
+            {NAV.map(([href, label]) => <a key={href} href={href} onClick={() => setMenuOpen(false)} className="py-3 font-medium">{label}</a>)}
+            {!signedIn && <Link to="/login" className="py-3 font-medium">Sign in</Link>}
+            <Link to={signedIn ? '/dashboard' : '/register'} className={`${primary} h-12 mt-2`}>{signedIn ? 'Go to dashboard' : 'Get started free'}</Link>
+          </nav>
+        )}
       </header>
 
-      {/* ── Mobile nav overlay ── */}
-      {mobileMenuOpen && (
-        <div className="lp-mobile-menu" role="dialog" aria-modal="true">
-          <div className="lp-mobile-menu-top">
-            <BrandLogo className="lp-mobile-menu-logo" variant="void" />
-            <button
-              className="lp-mobile-menu-close"
-              onClick={() => setMobileMenuOpen(false)}
-              aria-label="Close menu"
-            >
-              ✕
-            </button>
-          </div>
-          <nav className="lp-mobile-nav">
-            <a href="#features" onClick={() => setMobileMenuOpen(false)}>Features</a>
-            <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>How it works</a>
-            <a href="#faq" onClick={() => setMobileMenuOpen(false)}>FAQ</a>
-          </nav>
-          <div className="lp-mobile-menu-cta">
+      <main>
+        <section className={`${container} pt-14 sm:pt-24`}>
+          <h1 className="font-display font-bold tracking-tight text-[2.75rem] sm:text-7xl leading-[0.98] max-w-4xl text-balance">
+            Know where every job application stands.
+          </h1>
+          <p className="mt-6 text-lg sm:text-xl text-ink-soft max-w-2xl">
+            Smart Job Tracker finds jobs that fit you, checks them against your resume, and keeps each application moving until you have an answer.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
             {signedIn ? (
-              <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="lp-btn lp-btn-primary lp-btn-lg" style={{width:'100%',justifyContent:'center'}}>Go to dashboard</Link>
+              <Link to="/dashboard" className={`${primary} h-14 px-7 text-lg`}>Go to dashboard <ArrowRight size={20} /></Link>
             ) : (
               <>
-                <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="lp-btn lp-btn-ghost lp-btn-lg" style={{width:'100%',justifyContent:'center'}}>Sign in</Link>
-                <Link to="/register" onClick={() => setMobileMenuOpen(false)} className="lp-btn lp-btn-primary lp-btn-lg" style={{width:'100%',justifyContent:'center'}}>Get started free</Link>
+                <Link to="/register" className={`${primary} h-14 px-7 text-lg`}>Create your free account</Link>
+                <span className="text-muted">No credit card needed</span>
               </>
             )}
           </div>
-        </div>
-      )}
 
-      {/* ── Hero ── */}
-      <section
-        className="lp-hero lp-reference-hero"
-        onMouseEnter={() => setIsCarouselPaused(true)}
-        onMouseLeave={() => { setIsCarouselPaused(false); setDragStart(null) }}
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={() => setDragStart(null)}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowRight') goToSlide(activeSlide + 1)
-          if (event.key === 'ArrowLeft') goToSlide(activeSlide - 1)
-        }}
-        tabIndex="0"
-        aria-label="Smart Job Tracker AI career workspace showcase"
-      >
-        <div className="lp-dot-grid" />
-        <div className="lp-globe-wrap">{showGlobe && <Suspense fallback={null}><GlobeCanvas /></Suspense>}</div>
-        <div className="lp-vignette" />
-        <div className="lp-reference-glow lp-reference-glow-one" />
-        <div className="lp-reference-glow lp-reference-glow-two" />
+          <figure className="mt-14 sm:mt-20 rounded-xl3 bg-accent-soft p-2 sm:p-8">
+            <div className="bg-surface rounded-xl2 p-2 sm:p-7">
+              <StageTrack counts={EXAMPLE_COUNTS} />
+              <ul className="mt-4 divide-y divide-line">
+                {EXAMPLE_JOBS.map((job) => (
+                  <li key={job.title} className="px-2 sm:px-0 py-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <span className="min-w-0 flex-1 basis-56">
+                      <span className="block font-display text-lg leading-snug">{job.title}</span>
+                      <span className="text-sm text-muted">{job.company}, {job.place}</span>
+                    </span>
+                    <span className="flex gap-2">
+                      {job.tags.map((tag) => <span key={tag} className="text-xs font-semibold px-2.5 py-1 rounded-full bg-status-offerSoft text-status-offer">{tag}</span>)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <figcaption className="text-sm text-ink-soft mt-3 px-1">Example data, to show how the dashboard looks.</figcaption>
+          </figure>
+        </section>
 
-        <div className="lp-reference-layout">
-          <div className="lp-reference-copy">
-            <div className="lp-reference-kicker"><span className="lp-live-dot" /> AI CAREER OPERATING SYSTEM</div>
-            <h1 className="lp-reference-title">Find the right<br /><em>next move.</em></h1>
-            <p className="lp-reference-sub">Your resume, your applications, and your next opportunity — finally moving in the same direction.</p>
-            <div className="lp-ctas lp-reference-ctas">{signedIn ? <Link to="/dashboard" className="lp-btn lp-btn-primary lp-btn-lg">Go to dashboard <span>↗</span></Link> : <><Link to="/register" className="lp-btn lp-btn-primary lp-btn-lg">Start for free <span>↗</span></Link><Link to="/login" className="lp-reference-text-link">Sign in <span>→</span></Link></>}</div>
-          </div>
-
-          <div className="lp-reference-art">
-            <div className="lp-art-ring lp-art-ring-one" /><div className="lp-art-ring lp-art-ring-two" />
-            <HeroCareerArtwork alt="Three glowing AI career assistant agents" className="lp-agent-art" />
-            <div className="lp-art-label"><span>LIVE</span><strong>your career<br />has momentum</strong></div>
-          </div>
-
-          <div className="lp-reference-cards">
-            <div className="lp-reference-heading">Why Smart<br />{' '}<em>Job Tracker?</em></div>
-            {HERO_SLIDES.map((slide, index) => (
-              <button key={slide.type} className={`lp-reference-card ${index === activeSlide ? 'active' : ''}`} onClick={(event) => { event.stopPropagation(); goToSlide(index) }} aria-label={`Show ${slide.type} highlight`}>
-                <span className="lp-reference-number">0{index + 1}</span><span className="lp-reference-card-copy"><strong>{['Resume clarity', 'A single source of truth', 'Interview-ready confidence'][index]}</strong><small>{['See your strongest skills before you apply.', 'Keep every role and next step in motion.', 'Prepare with context from your actual experience.'][index]}</small></span><span className="lp-reference-arrow">↗</span>
-              </button>
+        <section id="features" className={`${container} pt-24 sm:pt-32 scroll-mt-20`}>
+          <h2 id="how-it-works" className="font-display text-4xl sm:text-5xl leading-tight max-w-2xl text-balance scroll-mt-28">From finding a job to hearing back</h2>
+          <ol className="mt-10 sm:mt-14">
+            {STEPS.map((step, i) => (
+              <li key={step.title} className="grid md:grid-cols-[4rem_1fr_1fr] gap-x-8 gap-y-4 py-10 border-t border-line">
+                <span aria-hidden="true" className="font-display text-4xl text-accent leading-none">{i + 1}</span>
+                <div>
+                  <h3 className="font-display text-2xl sm:text-3xl leading-tight">{step.title}</h3>
+                  <p className="mt-3 text-ink-soft text-lg max-w-md">{step.desc}</p>
+                </div>
+                <ul className="space-y-3 md:pt-1">
+                  {step.points.map((point) => (
+                    <li key={point} className="flex gap-3"><span aria-hidden="true" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-marigold" />{point}</li>
+                  ))}
+                </ul>
+              </li>
             ))}
-          </div>
-        </div>
+          </ol>
+        </section>
 
-        <div className="lp-reference-footer"><span>Scroll to explore</span><div className="lp-reference-line"><i /></div><span>0{activeSlide + 1} / 03</span></div>
-      </section>
-
-      {/* ── Trust logos ── */}
-      <section className="lp-logos">
-        <div className="lp-logos-eyebrow">Works with jobs posted on</div>
-        <div className="lp-logos-row">
-          {['Greenhouse', 'Lever', 'Ashby', 'Gmail', 'Google Calendar'].map(co => (
-            <span key={co} className="lp-co">{co}</span>
-          ))}
-        </div>
-      </section>
-
-      {/* ── Features ── */}
-      <section className="lp-features" id="features">
-        <div className="lp-wrap">
-          <div className="lp-feat-head">
-            <div className="lp-eyebrow">Features</div>
-            <h2 className="lp-section-h lp-calistoga lp-grad">Everything your job search needs</h2>
-            <p className="lp-section-sub" style={{ marginInline: 'auto', marginTop: 14 }}>
-              One dashboard — from discovery to offer — powered by Gemini AI.
-            </p>
-          </div>
-          <div className="lp-grid-3">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="lp-feat-card">
-                <div className="lp-feat-icon" style={{ background: f.iconBg }}>{f.icon}</div>
-                <h3>{f.title}</h3>
-                <p>{f.desc}</p>
-                {f.detail && (
-                  <div className="lp-feat-detail" style={{ background: f.detail.bg, border: `1px solid ${f.detail.border}` }}>
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{f.detail.text}</div>
-                      <div style={{ fontSize: 11, color: 'rgba(196,181,253,.7)' }}>{f.detail.sub}</div>
-                    </div>
-                  </div>
-                )}
-                {f.chips && (
-                  <div className="lp-chip-row">
-                    {f.chips.map(c => <span key={c} className="lp-tag">{c}</span>)}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Steps ── */}
-      <section className="lp-steps" id="how-it-works">
-        <div className="lp-steps-wrap">
-          <div style={{ textAlign: 'center', marginBottom: 8 }}>
-            <div className="lp-eyebrow">How it works</div>
-            <h2 className="lp-section-h lp-calistoga lp-grad">Four steps to your next offer</h2>
-          </div>
-          <div className="lp-step-grid">
-            {STEPS.map((s) => (
-              <div key={s.num} className="lp-step-card">
-                <div className="lp-step-num" style={{ background: s.color }}>{s.num}</div>
-                <h3>{s.title}</h3>
-                <p>{s.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Stats ── */}
-      <section className="lp-stats" id="stats">
-        <div className="lp-wrap">
-          <div style={{ textAlign: 'center', marginBottom: 52 }}>
-            <div className="lp-eyebrow">At a glance</div>
-            <h2 className="lp-section-h lp-calistoga lp-grad">What you get</h2>
-          </div>
-          <div className="lp-grid-4">
-            {STATS.map((s) => (
-              <div key={s.label} className="lp-stat-card">
-                <div className="lp-stat-num lp-outfit" style={{ color: s.color }}>{s.num}</div>
-                <div className="lp-stat-label">{s.label}</div>
-                <div className="lp-stat-sub">{s.sub}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── FAQ ── */}
-      <section className="lp-faq" id="faq">
-        <div className="lp-wrap">
-          <div style={{ textAlign: 'center', marginBottom: 40 }}>
-            <div className="lp-eyebrow">FAQ</div>
-            <h2 className="lp-section-h lp-calistoga lp-grad">Frequently asked questions</h2>
-          </div>
-          <div className="lp-faq-list">
+        <section id="faq" className={`${container} pt-16 sm:pt-24 scroll-mt-20 grid lg:grid-cols-[1fr_2fr] gap-x-12 gap-y-8`}>
+          <h2 className="font-display text-4xl sm:text-5xl leading-tight">Questions people ask</h2>
+          <div className="border-b border-line">
             {FAQS.map((f) => (
-              <details key={f.q} className="lp-faq-item">
-                <summary><h3>{f.q}</h3></summary>
-                <p>{f.a}</p>
+              <details key={f.q} className="group border-t border-line">
+                <summary className="flex items-center justify-between gap-4 py-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                  <h3 className="font-semibold text-lg">{f.q}</h3>
+                  <Plus size={20} aria-hidden="true" className="shrink-0 text-accent transition-transform group-open:rotate-45" />
+                </summary>
+                <p className="pb-6 text-ink-soft max-w-2xl">{f.a}</p>
               </details>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── CTA ── */}
-      <section className="lp-cta">
-        <div className="lp-wrap">
-          <div className="lp-cta-card">
-            <div className="lp-cta-glow-1" />
-            <div className="lp-cta-glow-2" />
-            <div className="lp-cta-inner">
-              <h2 className="lp-cta-h lp-calistoga lp-grad">Ready to land faster?</h2>
-              <p className="lp-cta-sub">
-                Keep every application, resume match, and reminder in one place — free to use.
-              </p>
-              <Link to="/register" className="lp-btn lp-btn-primary lp-btn-lg">
-                Create your free account →
-              </Link>
-              <div className="lp-trust-row">
-                <span className="lp-trust-item">✓ No credit card</span>
-                <span className="lp-trust-item">✓ Free to use</span>
-                <span className="lp-trust-item">✓ Sign up with Google</span>
-              </div>
-            </div>
+        <section className={`${container} py-24 sm:py-32`}>
+          <div className="rounded-xl3 bg-accent text-white px-6 py-14 sm:p-16 flex flex-wrap items-center justify-between gap-8">
+            <h2 className="font-display text-4xl sm:text-5xl leading-tight max-w-xl text-balance">Start with the jobs you have already applied to.</h2>
+            <Link to={signedIn ? '/dashboard' : '/register'} className="inline-flex items-center gap-2 h-14 px-7 rounded-lg bg-[#fff] text-[#1340cc] text-lg font-semibold hover:bg-[#e7eeff] focus-visible:outline-white">
+              {signedIn ? 'Go to dashboard' : 'Create your free account'}
+            </Link>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      {/* ── Footer ── */}
-      <footer className="lp-footer-v2">
-        <div className="lp-wrap">
-          <div className="lp-foot-top">
-            {/* Brand + tagline */}
-            <div className="lp-foot-brand">
-              <BrandLogo className="lp-foot-logo" variant="void" />
-              <p className="lp-foot-tagline">
-                An AI-powered pipeline for job applications — discovery, tracking, and interview reminders in one board.
-              </p>
-            </div>
-
-            {/* Link columns */}
-            <div className="lp-foot-cols">
-              <div className="lp-foot-col">
-                <div className="lp-foot-col-head">Product</div>
-                <a href="#features">Features</a>
-                <a href="#how-it-works">How it works</a>
-                <a href="#faq">FAQ</a>
-              </div>
-              <div className="lp-foot-col">
-                <div className="lp-foot-col-head">Project</div>
-                <a href="https://github.com/Hasan8936/Smart-Job-Application-Tracker-" target="_blank" rel="noreferrer">GitHub repository</a>
-                <Link to="/privacy">Privacy Policy</Link>
-                <Link to="/terms">Terms &amp; Conditions</Link>
-              </div>
-              <div className="lp-foot-col">
-                <div className="lp-foot-col-head">Account</div>
-                <Link to="/login">Log in</Link>
-                <Link to="/register">Sign up</Link>
-              </div>
-            </div>
+      <footer className="border-t border-line">
+        <div className={`${container} py-10 flex flex-wrap items-start justify-between gap-8 text-sm text-ink-soft`}>
+          <div className="max-w-sm">
+            <BrandLogo className="h-8 w-auto" />
+            <p className="mt-4 text-muted">An independent project, not affiliated with LinkedIn, Indeed, Greenhouse, Lever or Ashby.</p>
           </div>
-
-          {/* Bottom bar */}
-          <div className="lp-foot-bottom">
-            <span>Built with Spring Boot, Postgres, and Gemini AI.</span>
-            <span>Independent project — not affiliated with Greenhouse, Lever or Ashby.</span>
-          </div>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-3 font-medium">
+            <Link to="/login" className="hover:text-ink">Sign in</Link>
+            <Link to="/register" className="hover:text-ink">Sign up</Link>
+            <Link to="/privacy" className="hover:text-ink">Privacy Policy</Link>
+            <Link to="/terms" className="hover:text-ink">Terms &amp; Conditions</Link>
+            <a href="https://github.com/Hasan8936/Smart-Job-Application-Tracker-" target="_blank" rel="noreferrer" className="hover:text-ink">GitHub</a>
+          </nav>
         </div>
       </footer>
     </div>

@@ -15,7 +15,7 @@ export default function GoogleAuthButton() {
 
       <a
         href={`${API_ORIGIN}/oauth2/authorization/google`}
-        className="w-full border border-line text-ink text-sm font-medium py-2.5 rounded-full hover:bg-paper flex items-center justify-center gap-2"
+        className="w-full border border-line text-ink text-sm font-medium py-2.5 rounded-lg hover:bg-paper flex items-center justify-center gap-2"
       >
         <GoogleIcon /> Continue with Google
       </a>

@@ -48,8 +48,9 @@ public class SyncRunner {
         if (task == null) return;
         try {
             JobSyncService.SyncResult result = syncService.sync(task.getId(), queue.query(task));
-            queue.complete(task, result.saved());
+            // Progress first: once the task reads DONE, the details of sources that failed must already be there.
             progressStore.complete(task.getId(), result.saved(), result.providerErrors(), result.upToDate());
+            queue.complete(task, result.saved());
         } catch (Exception e) {
             String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             boolean retrying = queue.retryOrFail(task, msg);

@@ -125,7 +125,7 @@ export default function InterviewPrep() {
           </div>
 
           {error && <p className="text-sm text-status-rejected">{error}</p>}
-          <button disabled={busy} className="w-full inline-flex items-center justify-center gap-1.5 btn-gradient text-sm font-medium px-4 py-2.5 rounded-full disabled:opacity-50"><GraduationCap size={15} />{busy ? 'Generating...' : 'Generate interview prep'}</button>
+          <button disabled={busy} className="w-full inline-flex items-center justify-center gap-1.5 btn-gradient text-sm font-medium px-4 py-2.5 rounded-lg disabled:opacity-50"><GraduationCap size={15} />{busy ? 'Generating...' : 'Generate interview prep'}</button>
         </form>
 
         {pastSessions.length > 0 && (
@@ -173,7 +173,7 @@ export default function InterviewPrep() {
               <h2 className="font-display text-[15px] text-ink mb-1">Review your prep</h2>
               <p className="text-xs text-muted">{session.questions.length} questions · saved automatically · export anytime</p>
             </div>
-            <button onClick={exportSession} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-line text-xs font-medium text-ink-soft hover:bg-mist"><Download size={14} />Export .md</button>
+            <button onClick={exportSession} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-line text-xs font-medium text-ink-soft hover:bg-mist"><Download size={14} />Export .md</button>
           </div>
           {/* Say which generator wrote these, so offline drafts are never mistaken for AI answers. */}
           {session.generator === 'OFFLINE' && (

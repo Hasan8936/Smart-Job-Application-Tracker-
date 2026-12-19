@@ -135,7 +135,7 @@ export default function JobPreferencesModal({ open, mode = 'onboarding', initial
 
   return (
     <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="job-prefs-title">
-      <button aria-label="Close" tabIndex={-1} className="absolute inset-0 bg-ink/50 backdrop-blur-[1px]" onClick={dismiss} />
+      <button aria-label="Close" tabIndex={-1} className="absolute inset-0 bg-black/50" onClick={dismiss} />
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -286,7 +286,7 @@ export default function JobPreferencesModal({ open, mode = 'onboarding', initial
             type="button"
             onClick={step === 1 ? next : save}
             disabled={saving}
-            className="ml-auto btn-gradient inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium shadow-glow disabled:opacity-60"
+            className="ml-auto btn-gradient inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium disabled:opacity-60"
           >
             {saving && <Loader2 size={15} className="animate-spin" />}
             {step === 1 ? 'Next' : saving ? 'Saving…' : 'Save & find jobs'}

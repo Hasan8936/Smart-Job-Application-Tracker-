@@ -28,8 +28,23 @@ import java.util.Set;
 public final class JobSearch {
     private JobSearch() {}
 
+    /**
+     * Sort key for "where am I most likely to hear back": entry-level titles and small companies up, senior titles,
+     * very large employers and old postings down. A ranking rule, not a prediction.
+     */
+    public static final String BEST_CHANCE = "bestChance";
+    static final int SMALL_COMPANY_MAX = 200;
+    private static final int LARGE_COMPANY_MIN = 5000;
+    private static final int FRESH_DAYS = 14;
+    private static final int STALE_DAYS = 60;
+    /** Whole words in a title that mark an entry-level job (separators such as "-" count as spaces). */
+    private static final List<String> ENTRY_LEVEL_WORDS = List.of("fresher", "freshers", "junior", "jr", "jr.", "trainee",
+            "graduate", "graduates", "new grad", "intern", "internship", "apprentice", "entry level", "engineer i", "developer i");
+    private static final List<String> SENIOR_WORDS = List.of("senior", "sr", "sr.", "lead", "principal", "staff", "manager",
+            "director", "head", "architect", "vp");
+
     /** The only sortable fields; anything else in {@code sort} is ignored. */
-    private static final Set<String> SORTABLE = Set.of("postedAt", "createdAt", "title", "company");
+    private static final Set<String> SORTABLE = Set.of("postedAt", "createdAt", "title", "company", BEST_CHANCE);
     private static final int MAX_TERMS = 6;
 
     private static final Set<String> STOP_WORDS = Set.of("job", "jobs", "role", "roles", "position", "positions", "opening",
@@ -119,6 +134,11 @@ public final class JobSearch {
 
     /** Filters, relevance ranking and ordering. Pass the page UNSORTED to the repository; {@code sort} is applied here. */
     public static Specification<JobPosting> spec(Criteria c, Sort sort) {
+        return spec(c, sort, null);
+    }
+
+    /** {@code experienceLevel} (a preference code, or null) only affects the {@link #BEST_CHANCE} order. */
+    public static Specification<JobPosting> spec(Criteria c, Sort sort, String experienceLevel) {
         List<List<String>> terms = terms(c.q());
         return (root, query, cb) -> {
             List<Predicate> where = new ArrayList<>();
@@ -139,7 +159,7 @@ public final class JobSearch {
             // Ordering only on the row query; the page's count query must stay a plain count.
             Class<?> resultType = query.getResultType();
             if (resultType != Long.class && resultType != long.class) {
-                query.orderBy(orders(root, cb, c.preferredCountry(), terms, sort));
+                query.orderBy(orders(root, cb, c.preferredCountry(), terms, sort, experienceLevel));
             }
             return cb.and(where.toArray(Predicate[]::new));
         };
@@ -151,7 +171,7 @@ public final class JobSearch {
 
     /** Title words that clearly don't fit an experience level. Only titles are checked; most postings don't say more. */
     private static final Map<String, List<String>> EXCLUDED_FOR_LEVEL = Map.of(
-            "FRESHER", List.of("senior", "sr", "sr.", "lead", "principal", "staff", "manager", "director", "head", "architect", "vp"),
+            "FRESHER", SENIOR_WORDS,
             "JUNIOR", List.of("principal", "staff", "director", "head", "architect", "vp"),
             "MID", List.of("intern", "internship", "trainee", "director", "vp"),
             "SENIOR", List.of("intern", "internship", "trainee", "fresher", "freshers", "junior", "graduate"));
@@ -164,7 +184,7 @@ public final class JobSearch {
      * Jobs matching the user's saved preferences: the title matches one of their roles, the title doesn't clearly
      * contradict their experience level, and location, remote, job type and minimum salary fit. A value the posting
      * doesn't state (employment type, work mode, salary) never hides it — except that "internships only" needs the
-     * posting to say internship. Preferred country first, then newest.
+     * posting to say internship. Preferred country first, then {@link #BEST_CHANCE}, then newest.
      */
     public static Specification<JobPosting> recommended(Preferences p, String preferredCountry) {
         return (root, query, cb) -> {
@@ -245,7 +265,8 @@ public final class JobSearch {
 
             Class<?> resultType = query.getResultType();
             if (resultType != Long.class && resultType != long.class) {
-                query.orderBy(orders(root, cb, preferredCountry, List.of(), Sort.by(Sort.Direction.DESC, "postedAt")));
+                query.orderBy(orders(root, cb, preferredCountry, List.of(),
+                        Sort.by(Sort.Direction.DESC, BEST_CHANCE, "postedAt"), p.experienceLevel()));
             }
             return cb.and(where.toArray(Predicate[]::new));
         };
@@ -262,7 +283,7 @@ public final class JobSearch {
     }
 
     private static List<Order> orders(Root<JobPosting> root, CriteriaBuilder cb, String preferredCountry,
-                                      List<List<String>> terms, Sort sort) {
+                                      List<List<String>> terms, Sort sort, String experienceLevel) {
         List<Order> orders = new ArrayList<>();
         if (preferredCountry != null) {
             orders.add(cb.asc(cb.<Integer>selectCase().when(cb.equal(root.get("countryCode"), preferredCountry), 0).otherwise(1)));
@@ -280,6 +301,10 @@ public final class JobSearch {
         }
         for (Sort.Order o : sort == null ? Sort.unsorted() : sort) {
             if (!SORTABLE.contains(o.getProperty())) continue;
+            if (o.getProperty().equals(BEST_CHANCE)) {
+                orders.add(cb.desc(chance(root, cb, experienceLevel)));
+                continue;
+            }
             if (o.getProperty().equals("postedAt")) {
                 // Undated postings last whichever direction is chosen.
                 orders.add(cb.asc(cb.<Integer>selectCase().when(cb.isNull(root.get("postedAt")), 1).otherwise(0)));
@@ -288,6 +313,60 @@ public final class JobSearch {
         }
         orders.add(cb.desc(root.get("id"))); // stable paging
         return orders;
+    }
+
+    private static Expression<Integer> chance(Root<JobPosting> root, CriteriaBuilder cb, String experienceLevel) {
+        OffsetDateTime now = OffsetDateTime.now();
+        Expression<Integer> employees = root.get("companyEmployees");
+        Expression<Integer> score = cb.sum(
+                cb.<Integer>selectCase().when(cb.lessThanOrEqualTo(employees, SMALL_COMPANY_MAX), cb.literal(2))
+                        .when(cb.greaterThanOrEqualTo(employees, LARGE_COMPANY_MIN), cb.literal(-1))
+                        // The configured company career pages are all large, heavily applied-to employers.
+                        .when(cb.equal(root.get("provider"), "official"), cb.literal(-1)).otherwise(cb.literal(0)),
+                cb.<Integer>selectCase().when(cb.greaterThan(root.<OffsetDateTime>get("postedAt"), now.minusDays(FRESH_DAYS)), cb.literal(1))
+                        .when(cb.lessThan(root.<OffsetDateTime>get("postedAt"), now.minusDays(STALE_DAYS)), cb.literal(-4)).otherwise(cb.literal(0)));
+        // Entry-level first only helps early-career users (also the default for anyone who hasn't said).
+        if ("MID".equals(experienceLevel) || "SENIOR".equals(experienceLevel)) return score;
+        Expression<String> title = paddedTitle(cb, root);
+        return cb.sum(score, cb.<Integer>selectCase().when(anyWord(cb, title, SENIOR_WORDS), cb.literal(-4))
+                .when(anyWord(cb, title, ENTRY_LEVEL_WORDS), cb.literal(3)).otherwise(cb.literal(0)));
+    }
+
+    private static Predicate anyWord(CriteriaBuilder cb, Expression<String> paddedTitle, List<String> words) {
+        return cb.or(words.stream().map(w -> cb.like(paddedTitle, "% " + w + " %")).toArray(Predicate[]::new));
+    }
+
+    /** The title itself says the job is entry level (same words as the ranking). */
+    public static boolean isEntryLevel(String title) {
+        String padded = padded(title);
+        return ENTRY_LEVEL_WORDS.stream().anyMatch(w -> padded.contains(" " + w + " "))
+                && SENIOR_WORDS.stream().noneMatch(w -> padded.contains(" " + w + " "));
+    }
+
+    public static boolean isSmallCompany(Integer employees) {
+        return employees != null && employees > 0 && employees <= SMALL_COMPANY_MAX;
+    }
+
+    /**
+     * Whether a title fits one of the searched roles, with the same synonyms as the search box. Experience words in a
+     * role ("software engineer fresher") are ignored: titles often don't state them. No roles means no restriction.
+     */
+    public static boolean titleMatchesAnyRole(String title, List<String> roles) {
+        boolean restricted = false;
+        String padded = padded(title);
+        for (String role : nonNull(roles)) {
+            List<List<String>> terms = terms(role).stream().filter(t -> !t.contains("fresher")).toList();
+            if (terms.isEmpty()) continue;
+            restricted = true;
+            if (terms.stream().allMatch(alternatives -> alternatives.stream()
+                    .anyMatch(alt -> padded.contains(alt.length() <= 3 ? " " + alt + " " : alt)))) return true;
+        }
+        return !restricted;
+    }
+
+    /** In-memory twin of {@link #paddedTitle}. */
+    private static String padded(String title) {
+        return " " + (title == null ? "" : title.toLowerCase(Locale.ROOT).replaceAll("[/(),|-]", " ")) + " ";
     }
 
     /**

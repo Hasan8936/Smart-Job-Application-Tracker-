@@ -79,14 +79,14 @@ export default function ApplicationDrawer({ open, onClose, form, setForm, onSubm
           <button
             onClick={onClose}
             type="button"
-            className="flex-1 px-4 py-2.5 rounded-full border border-line text-sm font-medium text-ink-soft hover:bg-paper"
+            className="flex-1 px-4 py-2.5 rounded-lg border border-line text-sm font-medium text-ink-soft hover:bg-paper"
           >
             Cancel
           </button>
           <button
             onClick={onSubmit}
             type="button"
-            className="flex-1 px-4 py-2.5 rounded-full btn-gradient text-sm font-medium"
+            className="flex-1 px-4 py-2.5 rounded-lg btn-gradient text-sm font-medium"
           >
             {isEditing ? 'Save changes' : 'Add application'}
           </button>

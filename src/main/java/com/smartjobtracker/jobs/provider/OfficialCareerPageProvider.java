@@ -1,6 +1,7 @@
 package com.smartjobtracker.jobs.provider;
 
 import com.smartjobtracker.config.JobProviderConfig;
+import com.smartjobtracker.jobs.discovery.JobSearch;
 import org.springframework.stereotype.Component;
 
 import java.util.EnumSet;
@@ -57,7 +58,8 @@ public class OfficialCareerPageProvider implements JobProvider {
     }
 
     private boolean matches(ProviderJob job, JobQuery query) {
-        if (query.keywords() == null || query.keywords().isBlank()) return true;
+        // Nothing typed: keep only the roles being searched for, not every opening these companies have.
+        if (query.keywords() == null || query.keywords().isBlank()) return JobSearch.titleMatchesAnyRole(job.title(), query.roles());
         String text = ((job.title() == null ? "" : job.title()) + " " +
                 (job.description() == null ? "" : job.description())).toLowerCase();
         return text.contains(query.keywords().toLowerCase());

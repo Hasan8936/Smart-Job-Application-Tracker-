@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -21,15 +22,19 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
+import java.util.Comparator;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Pulls jobs from every enabled source. Sources are fetched in parallel (the slow, network-bound part), then each
- * batch is stored in one transaction in source order. A source that already ran the same search successfully within
+ * batch is stored in one transaction in {@link JobProvider#priority()} order. A source that takes longer than the
+ * provider timeout is cancelled, so one slow source can't hold up the rest of the queue. A source that already ran the same search successfully within
  * the cool-down window is skipped, so pressing Sync twice doesn't hit the job boards twice.
  */
 @Service
@@ -45,6 +50,7 @@ public class JobSyncService {
     private final ScriptFilter scriptFilter;
     private final TransactionTemplate transactions;
     private final int resyncCooldownMinutes;
+    private final long providerTimeoutMs;
     private final ExecutorService fetchPool;
 
     @Autowired
@@ -54,12 +60,14 @@ public class JobSyncService {
                           SyncProgressStore progressStore, SalaryEstimator salaryEstimator, ScriptFilter scriptFilter,
                           PlatformTransactionManager transactionManager,
                           @Value("${app.job-discovery.resync-cooldown-minutes:10}") int resyncCooldownMinutes,
-                          @Value("${app.job-discovery.fetch-threads:1}") int fetchThreads) {
-        this.providers = providers; this.normalizer = normalizer; this.deduplicator = deduplicator; this.postingRepository = postingRepository; this.syncRepository = syncRepository; this.skillRepository = skillRepository; this.skillExtractor = skillExtractor; this.progressStore = progressStore;
+                          @Value("${app.job-discovery.fetch-threads:1}") int fetchThreads,
+                          @Value("${app.job-discovery.provider-timeout-ms:180000}") long providerTimeoutMs) {
+        this.providers = providers.stream().sorted(Comparator.comparingInt(JobProvider::priority)).toList(); this.normalizer = normalizer; this.deduplicator = deduplicator; this.postingRepository = postingRepository; this.syncRepository = syncRepository; this.skillRepository = skillRepository; this.skillExtractor = skillExtractor; this.progressStore = progressStore;
         this.salaryEstimator = salaryEstimator;
         this.scriptFilter = scriptFilter;
         this.transactions = new TransactionTemplate(transactionManager);
         this.resyncCooldownMinutes = resyncCooldownMinutes;
+        this.providerTimeoutMs = Math.max(100L, providerTimeoutMs);
         int threads = Math.max(1, Math.min(fetchThreads, 4));
         this.fetchPool = Executors.newFixedThreadPool(threads, r -> {
             Thread t = new Thread(r, "job-source-fetch-" + THREAD_COUNT.incrementAndGet());
@@ -74,7 +82,7 @@ public class JobSyncService {
                    SyncProgressStore progressStore, SalaryEstimator salaryEstimator, ScriptFilter scriptFilter,
                    PlatformTransactionManager transactionManager, int resyncCooldownMinutes) {
         this(providers, normalizer, deduplicator, postingRepository, syncRepository, skillRepository, skillExtractor,
-                progressStore, salaryEstimator, scriptFilter, transactionManager, resyncCooldownMinutes, 4);
+                progressStore, salaryEstimator, scriptFilter, transactionManager, resyncCooldownMinutes, 4, 180_000L);
     }
 
     @PreDestroy
@@ -97,7 +105,7 @@ public class JobSyncService {
         List<String> upToDate = new ArrayList<>();
 
         // Start every due source at once; the fetches overlap instead of running one after another.
-        Map<JobProvider, CompletableFuture<JobProvider.JobBatch>> fetches = new LinkedHashMap<>();
+        Map<JobProvider, Future<JobProvider.JobBatch>> fetches = new LinkedHashMap<>();
         for (JobProvider provider : providers) {
             if (!provider.isEnabled()) continue;
             JobProviderSync previous = syncRepository.findByProviderAndQueryKey(provider.id(), queryKey).orElse(null);
@@ -106,11 +114,11 @@ public class JobSyncService {
                 continue;
             }
             String cursor = previous == null ? null : previous.getCursor();
-            fetches.put(provider, CompletableFuture.supplyAsync(() -> provider.search(query, cursor), fetchPool));
+            fetches.put(provider, fetchPool.submit(() -> provider.search(query, cursor)));
         }
 
         int saved = 0;
-        for (Map.Entry<JobProvider, CompletableFuture<JobProvider.JobBatch>> fetch : fetches.entrySet()) {
+        for (Map.Entry<JobProvider, Future<JobProvider.JobBatch>> fetch : fetches.entrySet()) {
             JobProvider provider = fetch.getKey();
             if (syncId != null) progressStore.update(syncId, provider.id(), 0, saved);
             try {
@@ -123,7 +131,9 @@ public class JobSyncService {
             } catch (RuntimeException ex) {
                 log.warn("Job provider sync failed provider={} queryKey={}", provider.id(), queryKey, ex);
                 record(provider.id(), queryKey, "FAILED", null, false);
-                providerErrors.put(provider.id(), ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
+                // Shown to the user: database errors carry SQL, so they stay in the log.
+                providerErrors.put(provider.id(), ex instanceof DataAccessException ? "could not save the jobs"
+                        : ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
             }
         }
         // New reported salaries may make new estimates possible (and re-synced rows lost their old ones).
@@ -171,18 +181,28 @@ public class JobSyncService {
         syncRepository.save(sync);
     }
 
-    private static JobProvider.JobBatch unwrap(CompletableFuture<JobProvider.JobBatch> future) {
+    private JobProvider.JobBatch unwrap(Future<JobProvider.JobBatch> future) {
         try {
-            return future.join();
-        } catch (CompletionException ex) {
+            return future.get(providerTimeoutMs, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException ex) {
+            future.cancel(true); // interrupts its waits, so the fetch thread moves on to the next source
+            throw new IllegalStateException("took longer than " + providerTimeoutMs / 1000 + "s and was stopped", ex);
+        } catch (ExecutionException ex) {
             if (ex.getCause() instanceof RuntimeException runtime) throw runtime;
-            throw ex;
+            throw new IllegalStateException(ex.getCause());
+        } catch (InterruptedException ex) {
+            future.cancel(true);
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Job sync interrupted", ex);
         }
     }
 
     private JobPosting upsert(JobPosting candidate) {
         JobPosting existing = postingRepository.findByProviderAndExternalId(candidate.getProvider(), candidate.getExternalId()).orElse(null);
         if (existing == null) existing = postingRepository.findByDedupeHash(candidate.getDedupeHash()).orElse(null);
+        // An edited posting can turn into a copy of another stored one. The hash is unique, so it keeps its old one.
+        else if (!candidate.getDedupeHash().equals(existing.getDedupeHash())
+                && postingRepository.findByDedupeHash(candidate.getDedupeHash()).isPresent()) candidate.setDedupeHash(existing.getDedupeHash());
         if (existing != null) { candidate.setId(existing.getId()); candidate.setCreatedAt(existing.getCreatedAt()); }
         return postingRepository.save(candidate);
     }

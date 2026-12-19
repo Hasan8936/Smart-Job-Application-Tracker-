@@ -19,7 +19,8 @@ public final class JobDtos {
                              String employmentType, String workMode, String applyUrl, OffsetDateTime postedAt, String logoUrl,
                              Integer salaryMin, Integer salaryMax, String salaryCurrency, Boolean salaryEstimated,
                              String descriptionSnippet, Integer matchScore, java.util.List<String> skills,
-                             String salaryPeriod, String salarySource, Integer salarySampleSize, String countryCode) {
+                             String salaryPeriod, String salarySource, Integer salarySampleSize, String countryCode,
+                             boolean entryLevel, boolean smallCompany) {
         public static JobSummary from(JobPosting p) {
             return from(p, null, java.util.List.of());
         }
@@ -29,7 +30,9 @@ public final class JobDtos {
                 p.getEmploymentType(), p.getWorkMode(), p.getApplyUrl(), p.getPostedAt(), p.getLogoUrl(),
                 p.getSalaryMin(), p.getSalaryMax(), p.getSalaryCurrency(),
                 Boolean.TRUE.equals(p.getSalaryEstimated()), snippet, matchScore, skills,
-                p.getSalaryPeriod(), p.getSalarySource(), p.getSalarySampleSize(), p.getCountryCode());
+                p.getSalaryPeriod(), p.getSalarySource(), p.getSalarySampleSize(), p.getCountryCode(),
+                com.smartjobtracker.jobs.discovery.JobSearch.isEntryLevel(p.getTitle()),
+                com.smartjobtracker.jobs.discovery.JobSearch.isSmallCompany(p.getCompanyEmployees()));
         }
     }
     public record JobDetail(Long id, String provider, String company, String title, String location,

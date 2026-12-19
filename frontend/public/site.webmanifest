@@ -4,8 +4,8 @@
   "description": "Free AI job application tracker and resume matcher.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#07021a",
-  "theme_color": "#07021a",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]

@@ -77,3 +77,13 @@ export function safeHttpUrl(url) {
     return null
   }
 }
+
+/** "LinkedIn" / "Indeed" when the apply link goes there, else null. */
+export function jobBoard(url) {
+  const safe = safeHttpUrl(url)
+  if (!safe) return null
+  const host = new URL(safe).hostname
+  if (/(^|\.)linkedin\.com$/.test(host)) return 'LinkedIn'
+  if (/(^|\.)indeed\.com$/.test(host)) return 'Indeed'
+  return null
+}

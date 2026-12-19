@@ -66,7 +66,7 @@ export default function JobDetails({ job, onClose, onGenerate, documents = [], o
           </div>
           <div className="bg-paper rounded-lg p-3">
             <div className="text-xs text-muted">Salary</div>
-            <div className={`text-sm mt-1 ${salary?.estimated ? 'text-amber-600' : 'text-ink'}`}>
+            <div className={`text-sm mt-1 ${salary?.estimated ? 'text-status-screening' : 'text-ink'}`}>
               {salary ? `${salary.estimated ? 'Est. ' : ''}${salary.text}` : 'Unavailable'}
             </div>
             <div className="text-[11px] text-muted mt-0.5">
@@ -104,21 +104,21 @@ export default function JobDetails({ job, onClose, onGenerate, documents = [], o
         )}
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <a href={safeHttpUrl(job.applyUrl) || undefined} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 btn-gradient rounded-full px-4 py-2.5 text-sm font-medium"><ExternalLink size={15} /> Open official application</a>
+          <a href={safeHttpUrl(job.applyUrl) || undefined} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 btn-gradient rounded-lg px-4 py-2.5 text-sm font-medium"><ExternalLink size={15} /> Open official application</a>
           <button
             onClick={handleAutoApply}
             disabled={autoApplyState.loading || autoApplyState.status === 'RUNNING' || autoApplyState.status === 'PENDING'}
-            className="inline-flex items-center gap-2 border border-violet-400 text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-900/20 rounded-full px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 border border-accent/40 text-accent hover:bg-accent-soft rounded-lg px-4 py-2.5 text-sm font-medium transition-colors disabled:opacity-50"
           >
             {autoApplyState.loading ? <Loader2 size={15} className="animate-spin" /> : <Bot size={15} />}
             {autoApplyLabel}
           </button>
-          {onGenerate && <button onClick={() => onGenerate('COVER_LETTER')} className="inline-flex items-center gap-2 border border-line rounded-full px-3 py-2.5 text-sm text-ink-soft"><FileText size={15} /> Cover letter</button>}
+          {onGenerate && <button onClick={() => onGenerate('COVER_LETTER')} className="inline-flex items-center gap-2 border border-line rounded-lg px-3 py-2.5 text-sm text-ink-soft"><FileText size={15} /> Cover letter</button>}
           {onGenerate && (
             <>
-              <button onClick={() => onGenerate('COLD_EMAIL')} className="inline-flex items-center gap-2 border border-line rounded-full px-3 py-2.5 text-sm text-ink-soft"><Mail size={15} /> Cold email</button>
-              <button onClick={() => onGenerate('INTERVIEW_QUESTIONS')} className="inline-flex items-center gap-2 border border-line rounded-full px-3 py-2.5 text-sm text-ink-soft"><MessageSquare size={15} /> Interview questions</button>
-              <button onClick={() => onGenerate('IMPROVE_RESUME')} className="inline-flex items-center gap-2 border border-line rounded-full px-3 py-2.5 text-sm text-ink-soft"><Pencil size={15} /> Improve resume</button>
+              <button onClick={() => onGenerate('COLD_EMAIL')} className="inline-flex items-center gap-2 border border-line rounded-lg px-3 py-2.5 text-sm text-ink-soft"><Mail size={15} /> Cold email</button>
+              <button onClick={() => onGenerate('INTERVIEW_QUESTIONS')} className="inline-flex items-center gap-2 border border-line rounded-lg px-3 py-2.5 text-sm text-ink-soft"><MessageSquare size={15} /> Interview questions</button>
+              <button onClick={() => onGenerate('IMPROVE_RESUME')} className="inline-flex items-center gap-2 border border-line rounded-lg px-3 py-2.5 text-sm text-ink-soft"><Pencil size={15} /> Improve resume</button>
             </>
           )}
         </div>

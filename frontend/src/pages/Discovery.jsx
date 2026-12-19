@@ -10,15 +10,16 @@ import AppliedNotice from '../components/AppliedNotice'
 import JobPreferencesModal from '../components/JobPreferencesModal'
 import { getJobPreferences } from '../api/jobPreferences'
 import {
-  autoApply, checkAutoApplyConfigured, discoverJobs, generateJobDocument, getJob, getLastJobsVisit,
-  getSyncProgress, listJobDocuments, listJobs, listNewJobs, markJobApplied,
-  markJobsVisitedNow, readJobActions, setJobState, updateJobDocument
+  autoApply, checkAutoApplyConfigured, discoverJobs, followSync, generateJobDocument, getJob, getLastJobsVisit,
+  listJobDocuments, listJobs, listNewJobs, markJobApplied,
+  markJobsVisitedNow, readJobActions, setJobState, sourceLabel, syncSummary, updateJobDocument
 } from '../api/jobs'
 
 const BLANK = { q: '', location: '', employmentType: '', provider: '', postedAfter: '', postedBefore: '' }
 
 const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Contract', 'Internship']
 const SORT_OPTIONS = [
+  { value: 'bestChance,desc', label: 'Best chance first' },
   { value: 'postedAt,desc', label: 'Newest first' },
   { value: 'postedAt,asc', label: 'Oldest first' },
   { value: 'title,asc', label: 'Title A – Z' },
@@ -59,13 +60,19 @@ function activeFilterChips(filters, setFilters) {
   return chips
 }
 
+/** Page numbers to show: first, last, and the current page with its neighbours; null marks a gap. */
+function pageItems(current, total) {
+  const shown = [...new Set([0, current - 1, current, current + 1, total - 1])].filter((p) => p >= 0 && p < total).sort((a, b) => a - b)
+  return shown.flatMap((p, i) => (i > 0 && p - shown[i - 1] > 1 ? [null, p] : [p]))
+}
+
 export default function Discovery() {
   const [filters, setFilters] = useState(BLANK)
   const [draft, setDraft] = useState(BLANK)       // held while user types; applied on submit
   const [showFilters, setShowFilters] = useState(false)
   const [jobs, setJobs] = useState({ content: [], number: 0, totalPages: 0, totalElements: 0 })
   const [page, setPage] = useState(0)
-  const [sort, setSort] = useState('postedAt,desc')
+  const [sort, setSort] = useState('bestChance,desc')
   // Indian jobs are always listed first; this narrows the list to India only.
   const [indiaOnly, setIndiaOnly] = useState(() => { try { return localStorage.getItem('discovery-india-only') === '1' } catch { return false } })
   const [actions, setActions] = useState(readJobActions())
@@ -86,6 +93,11 @@ export default function Discovery() {
   const [prefs, setPrefs] = useState(null)
 
   const loadRequest = useRef(null)
+  const syncFollower = useRef(null)
+  // A sync runs for minutes; its refreshes must use the filters on screen then, not the ones it started with.
+  const latestLoadJobs = useRef(null)
+  latestLoadJobs.current = loadJobs
+  useEffect(() => () => syncFollower.current?.abort(), [])
   // Search terms already fetched from the job boards this visit, so an empty result never re-scrapes in a loop.
   const autoFetched = useRef(new Set())
   useEffect(() => { loadJobs() }, [page, sort, filters, showingOnlyNew, indiaOnly])
@@ -152,7 +164,9 @@ export default function Discovery() {
   }
 
   async function syncSources(startMessage, options = {}) {
-    let pollTimer = null
+    const follower = new AbortController()
+    syncFollower.current?.abort()
+    syncFollower.current = follower
     try {
       setSyncing(true); setError('')
       setSyncMessage(typeof startMessage === 'string' ? startMessage : 'Connecting to job boards…')
@@ -168,57 +182,46 @@ export default function Discovery() {
 
       const { syncId } = await discoverJobs(body)
 
-      await new Promise((resolve, reject) => {
-        const TIMEOUT_MS = 120_000
-        const start = Date.now()
-        pollTimer = setInterval(async () => {
-          try {
-            if (Date.now() - start > TIMEOUT_MS) {
-              clearInterval(pollTimer)
-              reject(new Error('Sync timed out — try again'))
-              return
-            }
-            const progress = await getSyncProgress(syncId)
-            if (progress.currentProvider) {
-              const label = progress.currentProvider.replace(/-/g, ' ')
-              setSyncMessage(`Scanning ${label} — ${progress.totalSaved} job${progress.totalSaved === 1 ? '' : 's'} found so far…`)
-            }
-            if (progress.done) {
-              clearInterval(pollTimer)
-              const errs = progress.errors && Object.keys(progress.errors).length > 0
-                ? ` (${Object.entries(progress.errors).map(([p, m]) => `${p}: ${m}`).join('; ')})`
-                : ''
-              const fresh = progress.upToDate?.length ? ` ${progress.upToDate.length === 1 ? 'One source was' : `${progress.upToDate.length} sources were`} synced for this search a few minutes ago, so ${progress.upToDate.length === 1 ? 'it was' : 'they were'} skipped.` : ''
-              setSyncMessage(`Synced ${progress.totalSaved} job${progress.totalSaved === 1 ? '' : 's'}.${fresh}${errs}`)
-              resolve()
-            }
-          } catch (e) { clearInterval(pollTimer); reject(e) }
-        }, 1000)
-      })
+      let shown = 0
+      const result = await followSync(syncId, (progress) => {
+        if (progress.currentProvider) {
+          setSyncMessage(`Searching ${sourceLabel(progress.currentProvider)}… ${progress.totalSaved} job${progress.totalSaved === 1 ? '' : 's'} found so far.`)
+        }
+        // Sources are saved one by one, so show the first ones while the slower ones finish.
+        if (!progress.done && progress.totalSaved > shown) {
+          shown = progress.totalSaved
+          latestLoadJobs.current({ quiet: true })
+        }
+      }, { signal: follower.signal })
+      if (follower.signal.aborted) return
+      setSyncMessage(syncSummary(result))
 
       setPage(0)
-      await loadJobs()
+      await latestLoadJobs.current({ quiet: true, page: 0 })
       try {
         const r = await listNewJobs(sessionSince ? { since: sessionSince, size: 1 } : { size: 1 })
         setNewJobsCount(r.totalElements || 0)
       } catch { /* non-critical */ }
     } catch (e) {
-      if (pollTimer) clearInterval(pollTimer)
-      setError(e.response?.data?.error || e.message || 'Could not sync job sources. The service may be starting up — try again in 30 seconds.')
-    } finally { setSyncing(false) }
+      if (follower.signal.aborted) return
+      setSyncMessage('')
+      setError(e.response?.data?.error || 'Could not reach the job boards. The service may be starting up, so try Sync again in 30 seconds.')
+    } finally { if (syncFollower.current === follower) setSyncing(false) }
   }
 
-  async function loadJobs() {
+  /** `quiet` keeps the current list on screen while the new one loads. */
+  async function loadJobs({ quiet = false, page: wanted = page } = {}) {
     // Only the newest search counts: cancel one still in flight so a slow old reply can't overwrite it.
     loadRequest.current?.abort()
     const request = new AbortController()
     loadRequest.current = request
     try {
-      setLoading(true); setError('')
+      if (!quiet) setLoading(true)
+      setError('')
       const country = indiaOnly ? 'IN' : undefined
       const result = showingOnlyNew
-        ? await listNewJobs({ ...filters, country, since: sessionSince || undefined, page, size: 10 }, { signal: request.signal })
-        : await listJobs({ ...filters, country, page, size: 10, sort }, { signal: request.signal })
+        ? await listNewJobs({ ...filters, country, since: sessionSince || undefined, page: wanted, size: 10, sort }, { signal: request.signal })
+        : await listJobs({ ...filters, country, page: wanted, size: 10, sort }, { signal: request.signal })
       if (!request.signal.aborted) setJobs(result)
     } catch (e) {
       if (request.signal.aborted || e?.code === 'ERR_CANCELED') return
@@ -293,7 +296,7 @@ export default function Discovery() {
   const activePreset = DATE_PRESETS.find(p => p.after === filters.postedAfter && p.before === filters.postedBefore) || null
 
   return (
-    <Layout title="Discover jobs" subtitle="Find roles from configured official job sources">
+    <Layout title="Discover jobs" subtitle="Fresh roles from LinkedIn, Indeed and company career pages">
 
       {/* ── Search bar ── */}
       <form onSubmit={applySearch} className="bg-surface border border-line rounded-xl2 shadow-card overflow-hidden mb-4">
@@ -393,7 +396,7 @@ export default function Discovery() {
               >
                 Clear filters
               </button>
-              <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full btn-gradient text-xs font-medium">
+              <button type="submit" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg btn-gradient text-xs font-medium">
                 Apply filters
               </button>
             </div>
@@ -428,7 +431,7 @@ export default function Discovery() {
           {newJobsCount > 0 && (
             <button
               onClick={toggleNew}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${showingOnlyNew ? 'btn-gradient' : 'border border-line text-ink-soft'}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${showingOnlyNew ? 'btn-gradient' : 'border border-line text-ink-soft'}`}
             >
               <Sparkles size={13} />
               {showingOnlyNew ? 'Showing new' : `${newJobsCount} new`}
@@ -473,7 +476,10 @@ export default function Discovery() {
         </div>
       </div>
 
-      {syncMessage && <p className="text-xs text-muted mb-3">{syncMessage}</p>}
+      {syncMessage && <p className="text-sm text-ink-soft mb-3" role="status">{syncMessage}</p>}
+      {sort === 'bestChance,desc' && !loading && jobs.content?.length > 0 && (
+        <p className="text-xs text-muted mb-3">Best chance first puts recent jobs at smaller companies on top, with entry-level titles first unless your preferences say you're experienced.</p>
+      )}
       {error && (
         <div className="border border-status-rejected/30 bg-status-rejectedSoft text-status-rejected rounded-lg p-3 text-sm mb-4">
           {error}
@@ -535,24 +541,19 @@ export default function Discovery() {
             <ChevronLeft size={16} />
           </button>
           <div className="flex items-center gap-1">
-            {Array.from({ length: Math.min(jobs.totalPages, 7) }, (_, i) => {
-              // Show first 3, last 3, and current ± 1 with ellipsis gaps
-              const tp = jobs.totalPages
-              const show = i === 0 || i === tp - 1 || Math.abs(i - page) <= 1
-              const prevShow = i === 0 ? true : (
-                i - 1 === 0 || i - 1 === tp - 1 || Math.abs(i - 1 - page) <= 1
-              )
-              if (!show) return (!prevShow ? null : <span key={`e${i}`} className="text-muted text-sm px-1">…</span>)
-              return (
+            {pageItems(page, jobs.totalPages).map((item, i) => item === null
+              ? <span key={`gap-${i}`} className="text-muted text-sm px-1">…</span>
+              : (
                 <button
-                  key={i}
-                  onClick={() => setPage(i)}
-                  className={`h-9 w-9 rounded-full text-sm font-medium transition-colors ${i === page ? 'btn-gradient' : 'border border-line text-ink-soft hover:border-ink/30'}`}
+                  key={item}
+                  onClick={() => setPage(item)}
+                  aria-label={`Page ${item + 1}`}
+                  aria-current={item === page ? 'page' : undefined}
+                  className={`h-9 min-w-9 px-2 rounded-lg text-sm font-medium transition-colors ${item === page ? 'btn-gradient' : 'border border-line text-ink-soft hover:border-ink/30'}`}
                 >
-                  {i + 1}
+                  {item + 1}
                 </button>
-              )
-            })}
+              ))}
           </div>
           <button
             disabled={page + 1 >= jobs.totalPages}
